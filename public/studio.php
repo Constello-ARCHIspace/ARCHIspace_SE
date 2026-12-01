@@ -1263,9 +1263,17 @@ $('newProjectForm').onsubmit=e=>{
 };
 $('designsImport').onclick=()=>{if(!okToReplace())return;$('designsDialog').close();$('loadFile').click()};
 $('loadFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(loadState(JSON.parse(await f.text())))toast('Project loaded')}catch(err){toast('That file is not valid project JSON')}e.target.value=''};
+// Faint on purpose: darker marks would count as drawing lines in inspectBlueprintImage (luminance step over 48).
+function watermark(canvas){
+ const x=canvas.getContext('2d'),w=canvas.width,h=canvas.height,size=Math.max(14,Math.round(Math.max(w,h)/28)),half=Math.hypot(w,h)/2;
+ x.save();x.setTransform(1,0,0,1,w/2,h/2);x.rotate(-Math.PI/6);x.font='700 '+size+'px Inter,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';
+ x.lineWidth=size/16;x.strokeStyle='rgba(255,255,255,.18)';x.fillStyle='rgba(0,0,0,.18)';
+ const dx=size*8,dy=size*4,rows=Math.ceil(half/dy),cols=Math.ceil(half/dx);
+ for(let r=-rows;r<=rows;r++)for(let c=-cols-1;c<=cols;c++){const px=(c+(r&1)/2)*dx;x.strokeText('ARCHIspace',px,r*dy);x.fillText('ARCHIspace',px,r*dy)}
+ x.restore();return canvas}
 function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click()}
 $('exportJson').onclick=()=>{const blob=new Blob([JSON.stringify({application:'ARCHIspace',version:'3.0',state:S},null,2)],{type:'application/json'}),u=URL.createObjectURL(blob);download(u,(S.name.replace(/[^\w-]+/g,'-')||'project')+'.json');setTimeout(()=>URL.revokeObjectURL(u),1500);$('exportMenu').open=false;toast('Project exported')};
-$('exportPng').onclick=()=>{$('exportMenu').open=false;try{let u;if(view==='2d'){draw2D();u=plan.toDataURL('image/png')}else{renderer.render(scene,camera);u=cv3.toDataURL('image/png')}download(u,(S.name.replace(/[^\w-]+/g,'-')||'view')+'-'+view+'.png');toast('Image exported')}catch(e){toast('Could not export image')}};
+$('exportPng').onclick=()=>{$('exportMenu').open=false;try{const src=view==='2d'?plan:cv3,c=document.createElement('canvas');if(view==='2d')draw2D();else renderer.render(scene,camera);c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0);const u=watermark(c).toDataURL('image/png');download(u,(S.name.replace(/[^\w-]+/g,'-')||'view')+'-'+view+'.png');toast('Image exported')}catch(e){toast('Could not export image')}};
 
 /* ---------- sample designs ---------- */
 function makeTemplate(def){
@@ -1712,7 +1720,7 @@ async function storeBlueprint(data){
  const blob=await (await fetch(data)).blob();
  // Rasterize all formats, including SVG, so active content is never served.
  const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Invalid blueprint'));i.src=data});
- const c=document.createElement('canvas');if(Math.max(img.naturalWidth,img.naturalHeight)>8000)throw Error('Blueprint must be at most 8000 pixels per side');const k=1;c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ const c=document.createElement('canvas');if(Math.max(img.naturalWidth,img.naturalHeight)>8000)throw Error('Blueprint must be at most 8000 pixels per side');const k=1;c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);watermark(c);
  const raster=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
  const f=new FormData();f.append('file',raster,'blueprint.png');f.append('csrf',csrf);
  const res=await fetch('blueprint.php',{method:'POST',body:f});const out=await res.json();if(!res.ok)throw Error(out.error||'Upload failed');
@@ -2051,10 +2059,10 @@ initBpUI();
 {
 const PIC_Q=.9;// JPEG quality for pictures in the report
 
-function rpPicture(canvas,maxW){
+function rpPicture(canvas,maxW,mark=true){
  // Copies a canvas to a JPEG no wider than maxW, on a white background.
  const k=Math.min(1,maxW/canvas.width),c=document.createElement('canvas');c.width=Math.round(canvas.width*k);c.height=Math.round(canvas.height*k);
- const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(canvas,0,0,c.width,c.height);return c.toDataURL('image/jpeg',PIC_Q)}
+ const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(canvas,0,0,c.width,c.height);if(mark)watermark(c);return c.toDataURL('image/jpeg',PIC_Q)}
 function rpBlank(canvas){
  // True when a canvas is one flat colour (for example a 3D view the browser could not read back).
  try{const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');x.drawImage(canvas,0,0,48,48);const d=x.getImageData(0,0,48,48).data;
@@ -2086,7 +2094,7 @@ function rpMap(){
   x.lineWidth=Math.max(2,side/300);x.setLineDash([side/60,side/90]);x.font='600 '+Math.round(side/38)+'px Inter,system-ui,sans-serif';x.textAlign='center';
   for(const m of [100,250]){const r=m/GM.mpp;if(r>h)continue;x.strokeStyle='rgba(17,24,39,.85)';x.beginPath();x.arc(h,h,r,0,7);x.stroke();x.fillStyle='rgba(17,24,39,.9)';x.fillText(m+' m',h,h-r-side/120)}
   x.setLineDash([]);x.fillStyle='#b91c1c';x.strokeStyle='#fff';x.lineWidth=side/250;x.beginPath();x.arc(h,h,side/90,0,7);x.fill();x.stroke();
-  return{src:rpPicture(c,900),metres:Math.round(side*GM.mpp)}}
+  return{src:rpPicture(c,900,false),metres:Math.round(side*GM.mpp)}}
  catch(e){console.warn('Report map:',e);return null}}
 
 function rpRow(k,v){return `<tr><th scope="row">${esc(k)}</th><td>${v}</td></tr>`}

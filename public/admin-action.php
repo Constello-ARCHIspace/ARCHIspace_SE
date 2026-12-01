@@ -4,7 +4,7 @@ require dirname(__DIR__) . '/app/portal.php';
 $user=requireStaff();
 if($_SERVER['REQUEST_METHOD']!=='POST'){http_response_code(405);header('Allow: POST');exit;}
 csrfCheck();
-$project=0;
+$project=0;$view='';
 try{
     $action=textInput($_POST,'action');
     $auth->limit('staff-actions:'.$user['id'],80,900);
@@ -15,11 +15,11 @@ try{
     switch($action){
         case 'user_access':
             $service->changeUser((int)$user['id'],integerInput($_POST,'user_id'),textInput($_POST,'role'),textInput($_POST,'status'),integerInput($_POST,'version'));
-            $_SESSION['portal_notice']='Account access updated. Existing sessions for that account have been revoked.';break;
+            $_SESSION['portal_notice']='Account access updated. Existing sessions for that account have been revoked.';$view='users';break;
         case 'assign':
             $project=integerInput($_POST,'project_id');$reviewer=integerInput($_POST,'reviewer_id');
             $service->assign((int)$user['id'],$project,$reviewer?:null,integerInput($_POST,'version'));
-            $_SESSION['portal_notice']='Reviewer assignment updated.';break;
+            $_SESSION['portal_notice']='Reviewer assignment updated.';$view='reviewers';break;
         case 'feedback':
             $project=integerInput($_POST,'project_id');$intent=textInput($_POST,'intent');
             if(!in_array($intent,['draft','publish'],true))throw new InvalidArgumentException('Invalid feedback action.');
@@ -31,7 +31,7 @@ try{
             $_SESSION['portal_notice']='Invitation sent. New accounts receive the standard User role.';break;
         default:throw new InvalidArgumentException('Unknown action.');
     }
-    header('Location: '.accountHome($user).($project?'?project='.$project:''),true,303);exit;
+    header('Location: '.rtrim(accountHome($user).'?'.http_build_query(array_filter(['view'=>$view,'project'=>$project])),'?'),true,303);exit;
 }catch(AccessDenied $e){http_response_code(403);exit('Access denied.');}
 catch(StaleChange $e){http_response_code(409);$message=$e->getMessage();}
 catch(InvalidArgumentException|DomainException $e){http_response_code(422);$message=$e->getMessage();}

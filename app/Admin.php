@@ -28,13 +28,17 @@ final class AdminService {
         if($review)$this->staff($actor);
         return $p;
     }
-    public function projects(int $actor,string $search='',string $status='',int $page=1,bool $own=false): array {
+    public function projects(int $actor,string $search='',string $status='',int $page=1,bool $own=false,int $month=0,int $year=0): array {
         $u=$this->user($actor);$where=[];$args=[];
         if($own||$u['role']==='user'){$where[]='p.owner_id=?';$args[]=$actor;}
         elseif($u['role']==='sub_admin'){$where[]='p.assigned_to=?';$args[]=$actor;}
         elseif($u['role']!=='admin')throw new AccessDenied('Access denied.');
         if($search!==''){$where[]='(p.name LIKE ? ESCAPE \'!\' OR u.name LIKE ? ESCAPE \'!\')';$needle='%'.str_replace(['!','%','_'],['!!','!%','!_'],mb_substr($search,0,100)).'%';$args[]=$needle;$args[]=$needle;}
         if($status!==''){if(!in_array($status,['unassigned','needs_feedback','in_review','awaiting_owner','completed'],true))throw new InvalidArgumentException('Invalid status.');$where[]='p.status=?';$args[]=$status;}
+        // 0 means any month or any year; dates are UTC, like dateLabel().
+        if($month>12||$month<0||$year<0||$year>9999)throw new InvalidArgumentException('Invalid creation date.');
+        if($month){$where[]="strftime('%m',p.created_at,'unixepoch')=?";$args[]=sprintf('%02d',$month);}
+        if($year){$where[]="strftime('%Y',p.created_at,'unixepoch')=?";$args[]=sprintf('%04d',$year);}
         $filter=$where?' WHERE '.implode(' AND ',$where):'';
         $q=$this->db->prepare('SELECT count(*) FROM projects p JOIN users u ON u.id=p.owner_id'.$filter);$q->execute($args);$total=(int)$q->fetchColumn();
         $page=max(1,min($page,max(1,(int)ceil($total/20))));$offset=($page-1)*20;
@@ -101,7 +105,7 @@ final class AdminService {
     }
     public function stats(int $actor): array {
         $u=$this->staff($actor);$where=$u['role']==='admin'?'':' WHERE assigned_to=?';$args=$u['role']==='admin'?[]:[$actor];
-        $q=$this->db->prepare("SELECT count(*) AS total,COALESCE(SUM(assigned_to IS NULL),0) AS unassigned,COALESCE(SUM(assigned_to IS NULL AND created_at>=".(time()-7*86400)."),0) AS unassigned_new,COALESCE(SUM(assigned_to IS NOT NULL),0) AS assigned,COALESCE(SUM(status='completed'),0) AS completed FROM projects".$where);$q->execute($args);$s=$q->fetch(PDO::FETCH_ASSOC);
+        $q=$this->db->prepare("SELECT count(*) AS total,MIN(created_at) AS first_created,COALESCE(SUM(assigned_to IS NULL),0) AS unassigned,COALESCE(SUM(assigned_to IS NULL AND created_at>=".(time()-7*86400)."),0) AS unassigned_new,COALESCE(SUM(assigned_to IS NOT NULL),0) AS assigned,COALESCE(SUM(status='completed'),0) AS completed FROM projects".$where);$q->execute($args);$s=$q->fetch(PDO::FETCH_ASSOC);
         if($u['role']==='admin')$s['active_users']=(int)$this->db->query("SELECT count(*) FROM users WHERE status='active' AND verified_at IS NOT NULL")->fetchColumn();
         $q=$this->db->prepare("SELECT count(*) FROM feedback f JOIN projects p ON p.id=f.project_id WHERE f.author_id=? AND f.status='draft'".($u['role']==='sub_admin'?' AND p.assigned_to=?':''));$q->execute($u['role']==='sub_admin'?[$actor,$actor]:[$actor]);$s['drafts']=(int)$q->fetchColumn();return $s;
     }

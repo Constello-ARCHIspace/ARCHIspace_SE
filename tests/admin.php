@@ -57,4 +57,10 @@ $bad['state']['blueprints']=[['data'=>'blueprint.php?id='.str_repeat('a',48)]];d
 $bad=json_decode($snapshot,true);$bad['state']['rooms'][0]['w']=-1;denies(fn()=>$ps->submit($owner,'Bad','House','',json_encode($bad)),InvalidArgumentException::class,'invalid room dimensions rejected');
 denies(fn()=>$ps->submit($owner,'Bad','House','',str_repeat('a',4*1024*1024+1)),InvalidArgumentException::class,'oversize snapshot rejected');
 check(!str_contains(json_encode($s->auditRows($admin)),'A long testing password!')&&!str_contains(json_encode($s->auditRows($admin)),'Private draft observation.'),'audit excludes passwords and feedback content');
+$created=$db->prepare('UPDATE projects SET created_at=? WHERE id=?');$created->execute([gmmktime(23,59,59,1,31,2020),$p]);$created->execute([gmmktime(0,0,0,2,1,2020),$p2]);
+$ids=fn(int $m,int $y)=>array_column($s->projects($admin,'','',1,false,$m,$y)['rows'],'id');
+check($ids(1,2020)===[$p]&&$ids(2,2020)===[$p2]&&$ids(1,2021)===[],'creation month and year split at the UTC month boundary');
+check($ids(0,2020)===[$p2,$p]&&$ids(1,0)===[$p],'year or month alone filters by creation date');
+check($s->projects($sub,'','',1,false,0,2020)['total']===0,'date filter cannot reveal other projects');
+denies(fn()=>$ids(13,2020),InvalidArgumentException::class,'invalid creation month rejected');
 echo "$checks admin checks passed\n";

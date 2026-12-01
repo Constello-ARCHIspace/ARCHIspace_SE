@@ -71,6 +71,17 @@
 .metric small b.metric-new { color: #856c30; }
 .metric strong { margin-top: 12px; font-size: 28px; font-weight: 600; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
 
+/* creation-date filter */
+.date-filter h2 { margin-bottom: 4px; }
+.date-filter form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 0 0 16px; }
+.date-month { flex: 0 1 240px; }
+.date-year { flex: 0 1 165px; }
+.date-filter form button, .date-filter form .button { min-height: 40px; padding-inline: 20px; }
+.date-note { margin-left: auto; align-self: center; color: var(--text-muted); font-size: 12px; }
+.date-result { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0; padding: 8px 12px; border-radius: 5px; background: var(--action-soft); color: var(--text-secondary); font-size: 12px; }
+.date-result b { margin-right: 14px; font-variant-numeric: tabular-nums; }
+.date-result b, .date-result span:last-child { color: var(--action-hover); }
+
 /* queue: filters live in the card header */
 .queue-panel { padding: 0; overflow: hidden; }
 .queue-head { padding: 18px 20px 14px; }

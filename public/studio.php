@@ -352,9 +352,8 @@ canvas#plan2d{display:none;cursor:default}
       <div class="field"><label>Weather</label><select data-s="env.weather" data-a="e"><option value="clear">Clear</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option></select></div>
       <p class="help">Scrub the time slider to study shadows across the day.</p>
     </details>
-    <details class="sect" name="studio-env"><summary>Flood and earthquake scenarios</summary>
+    <details class="sect" name="studio-env"><summary>Flood scenario</summary>
       <div class="field"><label>Flood water level <output></output></label><input type="range" data-s="env.flood" data-a="f" data-u=" m" min="0" max="4" step="0.1"></div>
-      <div class="field"><label>Earthquake intensity</label><select data-s="env.quake"><option value="none">None</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option></select></div>
       <button id="simBtn" class="primary" style="width:100%">▶ Run simulation</button>
       <div class="sim" id="simReport">Simulation is off. This is a visual study only — not a safety certification.</div>
     </details>
@@ -556,9 +555,9 @@ const isOpening=t=>t==='Door'||t==='Window';
 const PAL={grass:[[72,116,62],[132,170,92]],sand:[[190,168,120],[226,208,156]],stone:[[100,108,118],[158,166,176]],soil:[[110,82,58],[160,126,92]],snow:[[198,208,222],[247,251,255]]};
 
 /* ---------- state ---------- */
-function blank(){return{name:'Untitled house',site:{width:26,depth:28,ground:0,hills:.8,scale:1,seed:3,material:'grass',floorRaise:0,wall:2.8,roof:'off',wallColor:'#ebe6dc',roofColor:'#41546d',kind:'House',style:'Bungalow',structure:'Reinforced concrete frame with CHB walls',category:'Office'},floors:[{h:null}],river:{pts:[],width:3,depth:.5},env:{hour:12.5,weather:'clear',flood:.6,quake:'moderate',sim:false},rooms:[],objects:[],blueprints:[],versions:[],hazard:null,location:null,nextId:1,nextBpId:1}}
+function blank(){return{name:'Untitled house',site:{width:26,depth:28,ground:0,hills:.8,scale:1,seed:3,material:'grass',floorRaise:0,wall:2.8,roof:'off',wallColor:'#ebe6dc',roofColor:'#41546d',kind:'House',style:'Bungalow',structure:'Reinforced concrete frame with CHB walls',category:'Office'},floors:[{h:null}],river:{pts:[],width:3,depth:.5},env:{hour:12.5,weather:'clear',flood:.6,sim:false},rooms:[],objects:[],blueprints:[],versions:[],hazard:null,location:null,nextId:1,nextBpId:1}}
 let S=blank();
-let sel=null,view='3d',showGrid=true,snapOn=true,showLabels=true,riverMode=false,playMode=false,drag=null,nudgeTimer=null,quakeUntil=0,flash=0,lastT=0,planCache=null;
+let sel=null,view='3d',showGrid=true,snapOn=true,showLabels=true,riverMode=false,playMode=false,drag=null,nudgeTimer=null,flash=0,lastT=0,planCache=null;
 // Each view starts with its own default roof visibility: 3D shows it; Top hides it.
 // The user can override the current view, and the override resets on view change.
 let roofOverride=null;
@@ -789,8 +788,7 @@ function updateSim(){
  const lvl=S.site.ground+S.env.flood,wet=S.rooms.filter(r=>roomBase(r)+FLOOR<lvl),h=S.env.hour,hh=String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
  let t=`<b>Conditions:</b> ${hh}, ${esc(S.env.weather)}.<br><b>Flood plane:</b> +${S.env.flood.toFixed(1)} m above datum. `;
  t+=wet.length?`<span class="bad">${wet.length} room${wet.length>1?'s':''} sit below this level: ${wet.map(r=>esc(r.name)).join(', ')}.</span> Consider raising the finished floor or regrading.`:'<span class="ok">All finished floors sit above the flood plane.</span>';
- t+=`<br><b>Earthquake:</b> ${esc(S.env.quake)} shaking shown visually. <i>This is not an engineering analysis.</i>`;el.innerHTML=t}
-function startQuake(){if(S.env.quake!=='none')quakeUntil=performance.now()+5000}
+ el.innerHTML=t}
 
 /* ---------- camera ---------- */
 function updateCam(){if(!camera||playMode)return;camera.position.set(cam.tx+cam.dist*Math.sin(cam.phi)*Math.sin(cam.theta),cam.ty+cam.dist*Math.cos(cam.phi),cam.tz+cam.dist*Math.sin(cam.phi)*Math.cos(cam.theta));camera.lookAt(cam.tx,cam.ty,cam.tz)}
@@ -801,7 +799,6 @@ function animate(t){requestAnimationFrame(animate);if(!renderer)return;const dt=
  if(rain.visible){const a=rain.geometry.attributes.position,sp=S.env.weather==='storm'?26:16;for(let i=0;i<a.count;i++){let y=a.array[i*3+1]-sp*dt;if(y<0)y=30;a.array[i*3+1]=y}a.needsUpdate=true}
  if(S.env.weather==='storm'&&Math.random()<.006)flash=1;if(flash>0){hemi.intensity=baseHemi+flash*4;flash-=dt*5;if(flash<=0)hemi.intensity=baseHemi}
  if(floodMesh)floodMesh.position.y=S.site.ground+S.env.flood+Math.sin(t*.002)*.03;
- if(t<quakeUntil){const a={low:.03,moderate:.08,high:.16}[S.env.quake]||0;world.position.set(Math.sin(t*.09)*a,0,Math.cos(t*.12)*a);world.rotation.z=Math.sin(t*.07)*a*.012}else if(world.position.x||world.position.z){world.position.set(0,0,0);world.rotation.z=0}
  if(selBox&&!playMode){selBox.update();selBox.visible=true}else if(selBox)selBox.visible=false;
  renderer.render(scene,camera)}
 
@@ -1004,7 +1001,7 @@ $('shuffleBtn').onclick=()=>{S.site.seed=Math.round(Math.random()*1000)/10;rebui
 $('riverBtn').onclick=()=>{riverMode=!riverMode;$('riverBtn').classList.toggle('on',riverMode);$('riverBtn').textContent=riverMode?'● Drag on the plan to sketch…':'〰 Draw river on plan';if(riverMode){setView('2d');toast('Drag across the plan to sketch a river')}};
 $('clearRiverBtn').onclick=()=>{S.river.pts=[];rebuild();commit();toast('River removed')};
 $('resetBtn').onclick=()=>{if(confirm('Remove all rooms, objects and the river?')){const n=S.name;S=blank();S.name=n;sel=null;syncUI();rebuild();fitCamera();commit();renderPanels()}};
-$('simBtn').onclick=()=>{S.env.sim=!S.env.sim;if(S.env.sim)startQuake();rebuild();commit()};
+$('simBtn').onclick=()=>{S.env.sim=!S.env.sim;rebuild();commit()};
 $('v3d').onclick=()=>setView('3d');$('v2d').onclick=()=>setView('2d');$('vTop').onclick=()=>setView('top');
 $('gridBtn').onclick=()=>{showGrid=!showGrid;$('gridBtn').classList.toggle('on',showGrid);if(stageGrid)stageGrid.visible=showGrid;draw2D()};
 $('snapBtn').onclick=()=>{snapOn=!snapOn;$('snapBtn').classList.toggle('on',snapOn);toast('Snap '+(snapOn?'on (0.25 m grid, wall & edge snapping)':'off'))};
@@ -1120,7 +1117,7 @@ function renderPanels(){renderInspector();renderOutliner();updateSummary();rende
 function normalize(d){
  if(!d)throw Error('Empty file');if(d.version==='3.0'&&d.state)d=d.state;const s=blank();
  if(d.rooms&&d.site&&d.site.width!==undefined&&d.name!==undefined&&d.river){Object.assign(s.site,d.site);Object.assign(s.river,d.river);Object.assign(s.env,d.env||{});s.name=d.name}
- else if(d.site){const o=d.site;const m={width:'width',depth:'depth',ground:'groundElevation',hills:'hills',wall:'wallHeight'};for(const k in m)if(o[m[k]]!==undefined)s.site[k]=o[m[k]];if(o.terrainMaterial&&PAL[o.terrainMaterial])s.site.material=o.terrainMaterial;if(o.roof)s.site.roof=o.roof==='on'?'flat':o.roof==='off'?'off':o.roof;if(o.weather)s.env.weather=o.weather;if(o.floodLevel!==undefined)s.env.flood=o.floodLevel;if(o.quakeLevel)s.env.quake=o.quakeLevel;if(o.riverWidth)s.river.width=o.riverWidth;if(o.timeOfDay)s.env.hour={day:12.5,sunset:17.75,night:22}[o.timeOfDay]||12.5;s.river.pts=(d.riverPoints||[]).map(p=>({x:+p.x,z:+p.z}))}
+ else if(d.site){const o=d.site;const m={width:'width',depth:'depth',ground:'groundElevation',hills:'hills',wall:'wallHeight'};for(const k in m)if(o[m[k]]!==undefined)s.site[k]=o[m[k]];if(o.terrainMaterial&&PAL[o.terrainMaterial])s.site.material=o.terrainMaterial;if(o.roof)s.site.roof=o.roof==='on'?'flat':o.roof==='off'?'off':o.roof;if(o.weather)s.env.weather=o.weather;if(o.floodLevel!==undefined)s.env.flood=o.floodLevel;if(o.riverWidth)s.river.width=o.riverWidth;if(o.timeOfDay)s.env.hour={day:12.5,sunset:17.75,night:22}[o.timeOfDay]||12.5;s.river.pts=(d.riverPoints||[]).map(p=>({x:+p.x,z:+p.z}))}
  if(!Array.isArray(d.rooms))throw Error('Invalid project file');
  let id=1;const nid=()=>id++;s.rooms=d.rooms.map(r=>{const c=typeof r.c==='number'?numHex(r.c):(typeof r.c==='string'&&/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#8fb0c9');return{id:nid(),name:String(r.name||'Room'),w:clamp(+(r.w??r.width)||3,1,40),d:clamp(+(r.d??r.depth)||3,1,40),c,x:+r.x||0,z:+r.z||0,level:lvl(r)}});
  s.objects=(d.objects||[]).filter(o=>CAT[o.type]).map(o=>{const c=CAT[o.type],q={id:nid(),type:o.type,level:c.out?0:lvl(o),x:+o.x||0,z:+o.z||0,rot:+(o.rot??o.rotation)||0,w:+o.w||c.w,d:+(o.d??o.depth)||c.d,h:+o.h||c.h,e:+(o.e??o.elevation)||c.e};if(isOpening(o.type))q.d=c.d;if(o.color)q.color=o.color;if(c.stair){if(o.cage)q.cage=true;if(o.landing)q.landing=true;if(o.toRoof&&c.stair==='ladder')q.toRoof=true}return q});
@@ -2170,6 +2167,6 @@ async function openSubmission(){
 window.__archi={get S(){return S},select,rebuild,addRoom,addObject,setView,loadState,TEMPLATES,makeTemplate};
 })();
 </script>
-<dialog id="studioGuide"><div class="guide-heading"><h2>A clearer perspective, from the first plan.</h2><button id="closeStudioGuide" aria-label="Close guide">×</button></div><ol><li><b>Import blueprint:</b> choose house or lot files, select PDF pages, and calibrate a known distance.</li><li><b>Design site:</b> use Build for rooms and objects, Site for terrain and rivers. Switch between 2D and 3D in the toolbar.</li><li><b>Simulate:</b> set time, weather, flood level and earthquake intensity, then run the scenario.</li><li><b>Review readiness:</b> review the screening report and suggested improvements.</li></ol><p>Save stores this project in your browser and uploads blueprint images to your account. Export a project file for backup or transfer. This is concept planning, not structural certification.</p><div class="guide-tour"><button type="button" class="primary" id="startTour">Take the studio tour</button><span>About a minute: where to add rooms, place the lot, check hazards, save and export.</span></div></dialog>
+<dialog id="studioGuide"><div class="guide-heading"><h2>A clearer perspective, from the first plan.</h2><button id="closeStudioGuide" aria-label="Close guide">×</button></div><ol><li><b>Import blueprint:</b> choose house or lot files, select PDF pages, and calibrate a known distance.</li><li><b>Design site:</b> use Build for rooms and objects, Site for terrain and rivers. Switch between 2D and 3D in the toolbar.</li><li><b>Simulate:</b> set time, weather and flood level, then run the scenario.</li><li><b>Review readiness:</b> review the screening report and suggested improvements.</li></ol><p>Save stores this project in your browser and uploads blueprint images to your account. Export a project file for backup or transfer. This is concept planning, not structural certification.</p><div class="guide-tour"><button type="button" class="primary" id="startTour">Take the studio tour</button><span>About a minute: where to add rooms, place the lot, check hazards, save and export.</span></div></dialog>
 </body>
 </html>

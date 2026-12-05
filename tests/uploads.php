@@ -17,18 +17,32 @@ $jpg=base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////
 $file=fn(string $name,string $bytes)=>['name'=>$name,'tmp_name'=>$tmp($bytes),'error'=>UPLOAD_ERR_OK,'size'=>strlen($bytes)];
 check(Uploads::sniff($tmp($png))==='image/png' && Uploads::sniff($tmp($jpg))==='image/jpeg' && Uploads::sniff($tmp("%PDF-1.4\n%%EOF"))==='application/pdf','PNG, JPG and PDF recognised by content');
 check(Uploads::sniff($tmp('<?php echo 1;'))===null && Uploads::sniff($tmp("\x89PNG\r\n\x1a\nnot really"))===null,'fake or broken files rejected');
-$id=$up->create($owner,'Lot 12 house','House','Kitchen faces the garden.',[$file('plan.png',$png),$file('photo.jpg',$jpg),$file('drawings.pdf',"%PDF-1.4\n%%EOF")],$trust);
+$id=$up->create($owner,'Lot 12 house','House','Kitchen faces the garden.',6.9214,122.079,[$file('plan.png',$png),$file('photo.jpg',$jpg),$file('drawings.pdf',"%PDF-1.4\n%%EOF")],$trust);
 $project=$s->project($owner,$id);
 check(Uploads::isUpload($project) && $project['status']==='unassigned','upload enters the review queue as unassigned');
 check(count($up->files($owner,$id))===3,'all three files stored');
 [$row,$path]=$up->file($owner,$id,$up->files($owner,$id)[0]['public_id']);
 check(is_file($path) && file_get_contents($path)===$png && $row['original_name']==='plan.png','stored file matches the upload');
 check(json_decode($project['state_json'],true)['state']['rooms']===[],'empty design shape keeps studio-snapshot readers safe');
-denies(fn()=>$up->create($owner,'Bad','House','',[$file('evil.png','<?php echo 1;')],$trust),InvalidArgumentException::class,'non-image renamed to .png rejected');
-denies(fn()=>$up->create($owner,'None','House','',[],$trust),InvalidArgumentException::class,'upload without files rejected');
-denies(fn()=>$up->create($owner,'Kind','Castle','',[$file('a.png',$png)],$trust),InvalidArgumentException::class,'unknown building type rejected');
-denies(fn()=>$up->create($owner,'Spoof','House','',[$file('a.png',$png)],fn($p)=>false),InvalidArgumentException::class,'file not from a real HTTP upload rejected');
+denies(fn()=>$up->create($owner,'Bad','House','',6.9214,122.079,[$file('evil.png','<?php echo 1;')],$trust),InvalidArgumentException::class,'non-image renamed to .png rejected');
+denies(fn()=>$up->create($owner,'None','House','',6.9214,122.079,[],$trust),InvalidArgumentException::class,'upload without files rejected');
+denies(fn()=>$up->create($owner,'Kind','Castle','',6.9214,122.079,[$file('a.png',$png)],$trust),InvalidArgumentException::class,'unknown building type rejected');
+denies(fn()=>$up->create($owner,'Spoof','House','',6.9214,122.079,[$file('a.png',$png)],fn($p)=>false),InvalidArgumentException::class,'file not from a real HTTP upload rejected');
 check((int)$db->query('SELECT count(*) FROM projects')->fetchColumn()===1,'failed uploads store nothing');
+// Location is required; the Project NOAH site assessment is stored with the upload.
+denies(fn()=>$up->create($owner,'No place','House','',NAN,NAN,[$file('a.png',$png)],$trust),InvalidArgumentException::class,'upload without a lot location rejected');
+denies(fn()=>$up->create($owner,'Null island','House','',0.0,0.0,[$file('a.png',$png)],$trust),InvalidArgumentException::class,'0,0 is treated as no location');
+$row=$db->query('SELECT lat,lng,site_json FROM projects WHERE id='.$id)->fetch(PDO::FETCH_ASSOC);$site=json_decode($row['site_json'],true);
+check(abs($row['lat']-6.9214)<1e-6 && is_array($site) && isset($site['layers']['flood-100'],$site['floor'],$site['advice']),'lot location and NOAH assessment stored with the upload');
+require_once dirname(__DIR__).'/app/Hazards.php';
+if(is_file(dirname(__DIR__).'/hazard-data/flood-100/index.json')){
+    check($site['covered']===true && is_int($site['readiness']) && $site['readiness']>=0 && $site['readiness']<=100,'Zamboanga lot is inside NOAH coverage and gets a readiness score');
+    $far=siteAssessment(14.5995,120.9842);
+    check($far['covered']===false && $far['readiness']===null && $far['floor']['min_m']===null,'a lot outside the installed NOAH data gets no score, only advice');
+}
+$noData=siteAssessment(6.9214,122.079,sys_get_temp_dir().'/no-hazard-data-here');
+check($noData['covered']===false && str_contains($noData['floor']['foundation'],'0.3 m'),'missing hazard data falls back to safe advice, never "low hazard"');
+check(hazardLayerRisk(['status'=>'matched','level'=>3,'rings'=>[['radius_m'=>100,'share'=>['none'=>0,'low'=>0,'medium'=>0,'high'=>100]]]])['risk']===100 && hazardLayerRisk(['status'=>'outside_area','level'=>null,'rings'=>null])===null,'layer risk follows the studio formula; outside data is unknown');
 // Access: owner, any admin, and the assigned sub-admin only.
 denies(fn()=>$up->files($other,$id),AccessDenied::class,'another user cannot see the files');
 denies(fn()=>$up->files($sub,$id),AccessDenied::class,'unassigned sub-admin cannot see the files');

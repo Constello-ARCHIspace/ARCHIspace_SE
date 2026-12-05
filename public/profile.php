@@ -37,6 +37,14 @@ portalHeader('Profile',$user);
 <section class="panel" id="upload" aria-labelledby="upload-title"><h2 id="upload-title">Upload blueprints</h2><p class="hint">PNG, JPG or PDF · up to <?= Uploads::MAX_FILES ?> files, 20 MB each · 200 MB storage in total. An architect reviews each upload and replies in its comments.</p><form method="post" action="upload.php" enctype="multipart/form-data" class="stack"><?php csrfField(); ?>
 <label>Upload name<input name="name" maxlength="100" required placeholder="e.g. Two-storey house, Lot 12"></label>
 <label>Building type<select name="kind"><option>House</option><option>Commercial</option><option>Mixed use</option></select></label>
+<fieldset class="lot-field" data-lot-picker><legend>Lot location <span class="hint">(required)</span></legend>
+<p class="hint">Where will it be built? We check the lot against Project NOAH flood, landslide and storm-surge maps and suggest a safe floor height.</p>
+<div class="lot-tools"><input type="search" class="lot-query" placeholder="Search address or landmark, e.g. Pasonanca, Zamboanga City" aria-label="Search the lot address"><button type="button" class="lot-search">Search</button><button type="button" class="lot-locate">Use my location</button></div>
+<div class="lot-results"></div>
+<div class="lot-map" role="application" aria-label="Map: drag to move, click to place the lot pin"><div class="lot-tiles"></div><span class="lot-pin" hidden aria-hidden="true"></span><div class="lot-zoom"><button type="button" class="lot-zoom-in" aria-label="Zoom in">+</button><button type="button" class="lot-zoom-out" aria-label="Zoom out">−</button></div><small class="lot-credit">© OpenStreetMap contributors</small></div>
+<p class="lot-status hint" role="status" aria-live="polite">Click the map to place your lot.</p>
+<div class="two-fields"><label>Latitude<input name="lat" inputmode="decimal" required pattern="-?[0-9]{1,2}(\.[0-9]+)?" placeholder="6.921400"></label><label>Longitude<input name="lng" inputmode="decimal" required pattern="-?[0-9]{1,3}(\.[0-9]+)?" placeholder="122.079000"></label></div>
+</fieldset>
 <label>Blueprint files<input type="file" name="files[]" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" multiple required></label>
 <label>Note for the architect <span class="hint">(optional)</span><textarea name="note" rows="4" maxlength="2000" placeholder="What should the architect look at? Lot size, rooms you need, budget…"></textarea></label>
 <p class="hint">Uploads are shared with Admins and the architect assigned to them.</p>
@@ -62,4 +70,5 @@ portalHeader('Profile',$user);
 </article>
 <?php endforeach; ?><div class="pagination"><span><?= $list['total'] ?> uploads · Page <?= $list['page'] ?></span><?php if($list['page']>1): ?><a href="?page=<?= $list['page']-1 ?>#submissions">Previous</a><?php endif;if($list['total']>$list['page']*20): ?><a href="?page=<?= $list['page']+1 ?>#submissions">Next</a><?php endif; ?></div></section>
 <?php endif; ?>
+<script src="assets/lotpicker.js" defer></script>
 <?php portalFooter(); ?>

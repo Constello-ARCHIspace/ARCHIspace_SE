@@ -37,6 +37,33 @@ if($isUpload){
             .'<a class="file-download" href="'.$url.'&amp;download=1" aria-label="Download '.esc($f['original_name']).'">Download</a></article>';
     }
     echo '</div>'.($isStaff?'<p class="hint">Download a file, then use Import blueprint in the studio to trace it.</p>':'').'</section>';
+    // Project NOAH site assessment made when the blueprint was uploaded.
+    $site=json_decode((string)($project['site_json']??''),true);
+    echo '<section class="panel" id="site" aria-labelledby="site-title"><div class="section-heading"><div><h2 id="site-title">Site hazard &amp; readiness</h2>';
+    if(!is_array($site)){
+        echo '<p class="hint">No lot location: this upload was sent before locations were required.</p></div></div></section>';
+    }else{
+        $word=['No mapped hazard','Low','Medium','High'];
+        $osm='https://www.openstreetmap.org/?mlat='.rawurlencode((string)$site['lat']).'&amp;mlon='.rawurlencode((string)$site['lng']).'#map=17/'.rawurlencode((string)$site['lat']).'/'.rawurlencode((string)$site['lng']);
+        echo '<p class="hint">Project NOAH screening of the lot at '.esc(number_format((float)$site['lat'],5).', '.number_format((float)$site['lng'],5)).' · checked '.dateLabel($site['assessed_at']??null).'</p></div><a class="button" href="'.$osm.'" target="_blank" rel="noopener noreferrer">View lot on map</a></div>';
+        if(isset($site['error'])){echo '<p class="notice">'.esc($site['error']).' An architect can re-check the lot in the studio.</p>';}
+        else{
+            $floor=$site['floor'];
+            echo '<div class="site-grid"><div class="site-score"><span>Site readiness · before design</span>';
+            echo $site['readiness']===null?'<strong>—</strong><small>This lot is outside the installed Project NOAH data (currently the Zamboanga City area), so no score.</small>':'<strong>'.(int)$site['readiness'].'<small>/100</small></strong><small>'.esc($site['rating']).' site risk from flood, landslide and storm surge at and around the lot.</small>';
+            echo '</div><div class="site-floor"><span>Suggested floor &amp; foundation</span><strong>'.($floor['min_m']===null?'Get the local flood level first':'Finished floor at least '.number_format((float)$floor['min_m'],1).' m above natural ground').'</strong><p>'.esc($floor['basis']).'</p><p>'.esc($floor['foundation']).'</p></div></div>';
+            echo '<div class="table-scroll site-layers"><table><thead><tr><th>Project NOAH layer</th><th>At the lot</th><th>Within 100 m</th><th>Within 500 m</th></tr></thead><tbody>';
+            foreach($site['layers'] as $l){
+                $ring=function(int $r) use ($l){foreach((array)$l['rings'] as $g)if((int)$g['radius_m']===$r){$m=100-(int)$g['share']['none'];return $m?$m.'% mapped'.($g['share']['high']?' · '.(int)$g['share']['high'].'% high':''):'None mapped';}return '—';};
+                $at=$l['known']?'<span class="lvl lvl-'.(int)$l['lot'].'">'.$word[(int)$l['lot']].'</span>':'<span class="hint">'.($l['status']==='outside_area'?'Outside data area':'No data').'</span>';
+                echo '<tr><td>'.esc($l['label']).'</td><td>'.$at.'</td><td>'.($l['known']?esc($ring(100)):'—').'</td><td>'.($l['known']?esc($ring(500)):'—').'</td></tr>';
+            }
+            echo '</tbody></table></div><ul class="site-advice">';
+            foreach($site['advice'] as $a)echo '<li>'.esc($a).'</li>';
+            echo '</ul>';
+        }
+        echo '<p class="hint">Screening estimate from Project NOAH and contributors (ODbL 1.0). NOAH levels: low ≈ knee-deep, medium ≈ knee to neck, high = above the neck; fast water can raise a level. Not a substitute for a licensed engineer\'s flood and geotechnical assessment.</p></section>';
+    }
 }else{
     planPreview($project);
 }

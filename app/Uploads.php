@@ -48,13 +48,14 @@ final class Uploads {
     }
 
     /** @param list<array{name:string,tmp_name:string,error:int,size:int}> $files */
-    public function create(int $actor, string $name, string $kind, string $note, array $files, ?Closure $isUploaded = null): int
+    public function create(int $actor, string $name, string $kind, string $note, float $lat, float $lng, array $files, ?Closure $isUploaded = null): int
     {
         $isUploaded ??= fn(string $path): bool => is_uploaded_file($path);
         $name = trim($name); $note = trim($note);
         if (mb_strlen($name) < 1 || mb_strlen($name) > 100) throw new InvalidArgumentException('Give the upload a name of up to 100 characters.');
         if (mb_strlen($note) > 2000) throw new InvalidArgumentException('Keep the note to 2,000 characters.');
         if (!in_array($kind, ['House', 'Commercial', 'Mixed use'], true)) throw new InvalidArgumentException('Choose a building type.');
+        if (!is_finite($lat) || !is_finite($lng) || abs($lat) > 90 || abs($lng) > 180 || ($lat == 0.0 && $lng == 0.0)) throw new InvalidArgumentException('Set the lot location: search its address, use your location, or click the map.');
         if (!$files) throw new InvalidArgumentException('Choose at least one blueprint file.');
         if (count($files) > self::MAX_FILES) throw new InvalidArgumentException('Upload up to ' . self::MAX_FILES . ' files at a time.');
         $checked = []; $bytes = 0;
@@ -67,6 +68,9 @@ final class Uploads {
             $size = (int)filesize($f['tmp_name']); $bytes += $size;
             $checked[] = ['tmp' => $f['tmp_name'], 'name' => $label, 'mime' => $mime, 'size' => $size];
         }
+        // Screen the lot against Project NOAH before saving; a data problem never blocks the upload.
+        require_once __DIR__ . '/Hazards.php';
+        try { $site = siteAssessment($lat, $lng); } catch (Throwable $e) { $site = ['version'=>1, 'assessed_at'=>time(), 'lat'=>$lat, 'lng'=>$lng, 'error'=>'Hazard data could not be read.']; }
         $moved = [];
         $this->db->exec('BEGIN IMMEDIATE');
         try {
@@ -76,8 +80,8 @@ final class Uploads {
             $q = $this->db->prepare('SELECT count(*) FROM projects WHERE owner_id=?'); $q->execute([$actor]);
             if ((int)$q->fetchColumn() >= 100) throw new DomainException('You have reached 100 uploads. Delete an older one first.');
             $public = bin2hex(random_bytes(16));
-            $this->db->prepare('INSERT INTO projects(public_id,owner_id,name,kind,owner_request,state_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
-                ->execute([$public, $actor, $name, $kind, $note, self::SNAPSHOT, time(), time()]);
+            $this->db->prepare('INSERT INTO projects(public_id,owner_id,name,kind,owner_request,state_json,lat,lng,site_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$public, $actor, $name, $kind, $note, self::SNAPSHOT, round($lat, 6), round($lng, 6), json_encode($site, JSON_THROW_ON_ERROR), time(), time()]);
             $id = (int)$this->db->lastInsertId();
             $dir = $this->root . '/' . $public;
             if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) throw new RuntimeException('Upload storage is unavailable.');

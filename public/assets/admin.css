@@ -13,7 +13,7 @@
     padding: 22px 14px 16px;
     background: var(--navy); color: var(--on-navy);
 }
-.admin-brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #f2f5f3; }
+.admin-brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #f1efe8; }
 .admin-brand:hover { text-decoration: none; }
 .admin-brand img { filter: brightness(0) invert(1); }
 .admin-brand b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.5px; line-height: 1.1; }
@@ -29,9 +29,9 @@
     transition: background .15s ease, color .15s ease;
 }
 .admin-nav a .a-icon { color: #7f93ac; transition: color .15s ease; }
-.admin-nav a:hover { background: rgba(255, 255, 255, .05); color: #f2f5f3; text-decoration: none; }
+.admin-nav a:hover { background: rgba(255, 255, 255, .05); color: #f1efe8; text-decoration: none; }
 .admin-nav a:hover .a-icon { color: var(--on-navy); }
-.admin-nav a[aria-current="page"] { background: rgba(94, 226, 210, .1); color: #f2f5f3; font-weight: 600; box-shadow: inset 3px 0 0 var(--focus-on-navy); }
+.admin-nav a[aria-current="page"] { background: rgba(94, 226, 210, .1); color: #f1efe8; font-weight: 600; box-shadow: inset 3px 0 0 var(--focus-on-navy); }
 .admin-nav a[aria-current="page"] .a-icon { color: var(--focus-on-navy); }
 .admin-count {
     margin-left: auto; min-width: 20px; height: 19px; padding: 0 6px;
@@ -47,11 +47,11 @@
 }
 .admin-side-foot .avatar { color: var(--navy); background: var(--gold); border: 0; font-weight: 600; flex: none; }
 .admin-who { min-width: 0; line-height: 1.25; }
-.admin-who b { display: block; color: #f2f5f3; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-who b { display: block; color: #f1efe8; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-who small { color: var(--gold); font-size: 10px; letter-spacing: .6px; }
 .admin-side-foot form { margin: 0 0 0 auto; }
 .admin-side-foot button { min-height: 34px; width: 34px; padding: 0; border: 0; background: transparent; color: var(--on-navy); }
-.admin-side-foot button:hover { background: rgba(255, 255, 255, .06); color: #f2f5f3; }
+.admin-side-foot button:hover { background: rgba(255, 255, 255, .06); color: #f1efe8; }
 
 /* ---------- content ---------- */
 .admin-main { min-width: 0; display: flex; flex-direction: column; }
@@ -94,7 +94,7 @@
 .queue-panel > .pagination { margin: 0; padding: 12px 20px 16px; border-top: 1px solid var(--divider); }
 
 /* tables: quiet header, row hover, figures in columns */
-.admin-console th { padding: 10px 16px; background: #121212; border-bottom: 1px solid var(--divider); color: var(--text-muted); font-size: 11.5px; font-weight: 500; }
+.admin-console th { padding: 10px 16px; background: #12152c; border-bottom: 1px solid var(--divider); color: var(--text-muted); font-size: 11.5px; font-weight: 500; }
 .admin-console td { padding: 12px 16px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .admin-console td strong { color: var(--text-primary); font-weight: 600; }
 .admin-console tbody tr { transition: background .15s ease; }
@@ -123,4 +123,63 @@
 }
 @media (prefers-reduced-motion: reduce) {
     .admin-nav a, .admin-console tbody tr { transition: none; }
+}
+/* Overview hero: same pattern as the owner dashboard intro (poster headline, two actions, live visual). */
+.admin-intro{position:relative;isolation:isolate;display:grid;grid-template-columns:1.12fr 1fr;border-radius:10px;overflow:hidden;background:var(--navy);border:1px solid var(--divider)}
+.admin-intro::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 45%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 80% 70% at 50% 45%,#000 40%,transparent 100%)}
+.admin-intro-copy{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:clamp(28px,4vw,54px) 20px}
+.admin-intro-copy .crumb{justify-content:center}
+.admin-intro h1{margin:8px 0 0;font-size:var(--display);line-height:.95!important}
+.admin-intro h1 .h-light{font-size:.45em;letter-spacing:-.02em;margin-bottom:.2em}
+.admin-intro-copy>p:not(.crumb){margin:16px 0 0;max-width:58ch;color:var(--on-navy);font-size:15px;line-height:1.65;text-wrap:balance}
+.admin-intro-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
+.admin-intro-actions>*{justify-content:center;min-height:52px;min-width:202px;padding:12px 24px;border-radius:999px;font-size:16px;font-weight:600}
+.admin-intro-actions .intro-secondary{background:transparent;color:var(--text-primary);border:1px solid var(--control-border)}
+.admin-intro-actions .intro-secondary:hover{background:var(--navy-hover)}
+.admin-pipeline{margin:0;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:clamp(24px,3vw,40px);border-left:1px solid var(--divider)}
+.stage{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px 12px}
+.stage span{font:10px/1.5 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-muted)}
+.stage strong{font-size:clamp(28px,2.6vw,40px);font-weight:700;letter-spacing:-.05em;line-height:1;color:var(--text-primary)}
+.stage-bar{grid-column:1/-1;width:100%;height:6px;border:0;border-radius:3px;background:#15182d;overflow:hidden;-webkit-appearance:none;appearance:none}
+.stage-bar::-webkit-progress-bar{background:#15182d;border-radius:3px}
+.stage-bar::-webkit-progress-value{background:var(--action);border-radius:3px}
+.stage-bar::-moz-progress-bar{background:var(--action);border-radius:3px}
+.stage-waiting .stage-bar::-webkit-progress-value{background:var(--gold)}.stage-waiting .stage-bar::-moz-progress-bar{background:var(--gold)}
+.admin-pipeline figcaption{display:flex;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--divider);font-size:13px}
+.admin-pipeline figcaption span{color:var(--text-muted);font-size:12px}
+@media(max-width:900px){.admin-intro{grid-template-columns:1fr}.admin-pipeline{border-left:0;border-top:1px solid var(--divider)}}
+/* Overall project report: single-series bars in the action colour, recessive grid, direct value labels. */
+.report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.report-bars{display:flex;flex-direction:column;gap:14px;margin-top:18px}
+.report-bar{display:grid;grid-template-columns:minmax(110px,150px) minmax(0,1fr) 44px;align-items:center;gap:14px;font-size:13px}
+.report-bar span{color:var(--text-secondary)}
+.report-bar svg{width:100%;height:10px;display:block}
+.report-bar b{font:600 13px/1 'IBM Plex Mono',monospace;text-align:right;color:var(--text-primary)}
+.report-bar .track,.report-months .hit{fill:#15182d}
+.report-months .hit{fill:transparent}
+.report-bar .fill,.report-months .fill{fill:var(--action)}
+.report-months{width:100%;max-width:980px;height:auto;margin-top:12px;display:block}
+.report-months .grid{stroke:var(--divider);stroke-width:1}
+.report-months .axis{fill:var(--text-muted);font:9px 'IBM Plex Mono',monospace}
+.report-months .val{fill:var(--text-primary);font:600 11px Inter,sans-serif}
+.report-months .mbar:hover .fill{fill:var(--action-hover)}
+.report-months .mbar:hover .hit{fill:#ffffff08}
+.report-table{margin-top:12px;font-size:13px}.report-table summary{cursor:pointer;color:var(--action);min-height:44px;display:flex;align-items:center}
+.report-table table{max-width:360px}
+.report-times{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.report-times div{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--divider);border-radius:8px;background:var(--surface-soft)}
+.report-times span{font:10px/1.5 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted)}
+.report-times strong{font-size:clamp(26px,2.4vw,36px);font-weight:700;letter-spacing:-.04em;line-height:1}
+.report-note{margin:0}
+@media(max-width:900px){.report-grid,.report-times{grid-template-columns:1fr}}
+@media print{
+  .admin-side,.admin-heading-actions,.site-footer,.report-table summary,.portal-nav{display:none!important}
+  body,.admin-console,.admin-main,.panel{background:#fff!important;color:#111!important;box-shadow:none!important;backdrop-filter:none!important}
+  body{background-image:none!important}
+  .panel{border-color:#ccc!important;break-inside:avoid}
+  .admin-app{display:block!important}
+  .report-bar .track{fill:#eee}.report-bar .fill,.report-months .fill{fill:#2f7a52}
+  .report-months .axis,.report-bar span,.hint,small{fill:#555!important;color:#555!important}
+  .report-months .val,.report-bar b,h1,h2,strong{fill:#111!important;color:#111!important}
+  .report-table[open] table,.report-table table{display:table}
 }

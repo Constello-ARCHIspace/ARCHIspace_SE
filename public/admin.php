@@ -4,6 +4,7 @@ require dirname(__DIR__) . '/app/portal.php';
 $user=requireStaff(true);
 $pages=[
     'overview'=>['Overview','Project overview','Manage users and roles, assign reviewers, and keep architectural feedback moving.'],
+    'reports'=>['Reports','Overall project report','Every project at a glance: status, building types, monthly volume, response times and reviewer workload.'],
     'queue'=>['Review queue','Review queue','Open a submitted project and write architectural feedback.'],
     'reviewers'=>['Reviewers','Reviewer assignment','Choose who reviews each submitted project.'],
     'users'=>['Users & roles','Users & roles','Manage account roles and access.'],
@@ -18,6 +19,19 @@ try{
     $selected=in_array($view,['queue','reviewers'],true)?integerInput($_GET,'project',(int)($list['rows'][0]['id']??0)):0;$project=$selected?$service->project((int)$user['id'],$selected,true):null;
     $feedback=$project?$service->feedback((int)$user['id'],$selected):[];$stats=$service->stats((int)$user['id']);$reviewers=$service->reviewers((int)$user['id']);
 }catch(AccessDenied $e){http_response_code(403);exit('Project unavailable.');}catch(InvalidArgumentException $e){http_response_code(400);exit('Invalid filter.');}
+if($view==='reports'){
+    $report=$service->report((int)$user['id'],($_GET['export']??'')==='csv');
+    if(isset($report['rows'])){
+        header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="archispace-projects-'.gmdate('Y-m-d').'.csv"');
+        $out=fopen('php://output','w');fwrite($out,"\xEF\xBB\xBF");
+        // Spreadsheet formula injection: a cell starting with = + - @ (or tab/CR) is prefixed so it stays text.
+        $cell=fn($v)=>is_string($v)&&$v!==''&&strpbrk($v[0],"=+-@\t\r")!==false?"'".$v:$v;
+        $date=fn($t)=>$t?gmdate('Y-m-d H:i',(int)$t):'';
+        fputcsv($out,['ID','Project','Owner','Owner email','Building type','Type','Status','Reviewer','Files','Comments','Published feedback','Submitted (UTC)','Assigned (UTC)','First feedback (UTC)'],',','"','');
+        foreach($report['rows'] as $row)fputcsv($out,array_map($cell,[(int)$row['id'],$row['name'],$row['owner'],$row['owner_email'],$row['kind'],$row['type'],$row['status'],$row['reviewer']??'',(int)$row['files'],(int)$row['comments'],(int)$row['feedback'],$date($row['created_at']),$date($row['assigned_at']),$date($row['first_feedback'])]),',','"','');
+        exit;
+    }
+}
 // Same line icons as the uploaded admin console; inline SVG because the CSP allows only same-origin files.
 function adminIcon(string $name): string {
     $paths=[
@@ -30,6 +44,7 @@ function adminIcon(string $name): string {
         'reviewer'=>'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 12 0v1"/><path d="m16 11 2 2 4-4"/>',
         'history'=>'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
         'logout'=>'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+        'chart'=>'<path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-8"/>',
         'plus'=>'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
     ];
     return '<svg class="a-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.($paths[$name]??'').'</svg>';
@@ -50,6 +65,7 @@ $initials=mb_strtoupper(mb_substr((string)$user['name'],0,2));
     <nav class="admin-nav" aria-label="Workspace">
         <p class="admin-nav-label">Workspace</p>
         <a <?= $nav('overview') ?>><?= adminIcon('grid') ?>Overview</a>
+        <a <?= $nav('reports') ?>><?= adminIcon('chart') ?>Reports</a>
         <a <?= $nav('queue') ?>><?= adminIcon('inbox') ?>Review queue<?php if((int)$stats['unassigned']): ?><span class="admin-count" title="Projects that need a reviewer"><?= (int)$stats['unassigned'] ?></span><?php endif; ?></a>
         <a <?= $nav('reviewers') ?>><?= adminIcon('reviewer') ?>Reviewers</a>
         <a href="studio.php"><?= adminIcon('folder') ?>Studio</a>
@@ -66,19 +82,76 @@ $initials=mb_strtoupper(mb_substr((string)$user['name'],0,2));
 <div class="admin-main">
 <main class="portal-main admin-content">
 <?php if(isset($_SESSION['portal_notice'])){echo '<div class="notice" role="status">'.esc((string)$_SESSION['portal_notice']).'</div>';unset($_SESSION['portal_notice']);} ?>
+<?php if($view==='overview'): $pipeTotal=max(1,(int)$stats['total']); ?>
+<section class="admin-intro" aria-labelledby="admin-intro-title">
+    <div class="admin-intro-copy">
+        <p class="crumb">Administration / Overview</p>
+        <h1 id="admin-intro-title"><span class="h-light">Project</span><em>overview.</em></h1>
+        <p><?= esc($intro) ?></p>
+        <div class="admin-intro-actions">
+            <a class="button primary" href="admin.php?view=queue"><?= adminIcon('inbox') ?>Open review queue</a>
+            <button type="button" class="intro-secondary" data-open="inviteDialog"><?= adminIcon('plus') ?>Invite user</button>
+        </div>
+    </div>
+    <figure class="admin-pipeline" aria-label="Review pipeline">
+        <?php foreach([['Submitted',(int)$stats['total'],'all'],['Needs a reviewer',(int)$stats['unassigned'],'waiting'],['Assigned',(int)$stats['assigned'],'assigned']] as [$stageName,$stageCount,$stageKind]): ?>
+        <div class="stage stage-<?= $stageKind ?>"><span><?= esc($stageName) ?></span><strong><?= $stageCount ?></strong><progress class="stage-bar" max="<?= $pipeTotal ?>" value="<?= $stageCount ?>" aria-label="<?= esc($stageName) ?>: <?= $stageCount ?> of <?= (int)$stats['total'] ?>"></progress></div>
+        <?php endforeach; ?>
+        <figcaption><strong>Review pipeline</strong><span>Live from submitted projects</span></figcaption>
+    </figure>
+</section>
+<?php else: ?>
 <div class="page-heading">
     <div><p class="crumb">Administration / <?= esc($crumb) ?></p><h1><?= esc($heading) ?></h1><p><?= esc($intro) ?></p></div>
     <div class="admin-heading-actions">
         <?php if($view==='overview'): ?><a class="button primary" href="admin.php?view=queue"><?= adminIcon('inbox') ?>Open review queue</a><?php endif; ?>
+        <?php if($view==='reports'): ?><a class="button primary" href="admin.php?view=reports&amp;export=csv"><?= adminIcon('inbox') ?>Download CSV</a><button type="button" data-print>Print report</button><?php endif; ?>
         <?php if(in_array($view,['overview','users'],true)): ?><button type="button" class="primary" data-open="inviteDialog"><?= adminIcon('plus') ?>Invite user</button><?php endif; ?>
     </div>
 </div>
+<?php endif; ?>
 <?php if($view==='overview'): ?><section class="metrics" aria-label="Overview">
 <div class="panel metric"><div class="metric-top"><p>All projects</p><span class="metric-icon"><?= adminIcon('folder') ?></span></div><strong><?= (int)$stats['total'] ?></strong><small>Submitted project snapshots</small></div>
 <div class="panel metric"><div class="metric-top"><p>Active users</p><span class="metric-icon"><?= adminIcon('users') ?></span></div><strong><?= (int)$stats['active_users'] ?></strong><small>Verified accounts with access</small></div>
 <div class="panel metric"><div class="metric-top"><p>Needs a reviewer</p><span class="metric-icon"><?= adminIcon('clock') ?></span></div><strong><?= (int)$stats['unassigned'] ?></strong><?php $newUnassigned=(int)$stats['unassigned_new'];$oldUnassigned=(int)$stats['unassigned']-$newUnassigned; ?><small><?= (int)$stats['unassigned'] ? '<b class="metric-new">'.$newUnassigned.' new</b> this week · <b>'.$oldUnassigned.' older</b> than 7 days' : 'Nothing waiting' ?></small></div>
 <div class="panel metric"><div class="metric-top"><p>Assigned reviews</p><span class="metric-icon"><?= adminIcon('check') ?></span></div><strong><?= (int)$stats['assigned'] ?></strong><small>Assigned to Admin or Sub-admin reviewers</small></div>
 </section>
+<?php endif; ?>
+<?php if($view==='reports'):
+    $r=$report;$fmtHours=fn(?float $h): string=>$h===null?'—':($h<48?number_format($h,$h<10?1:0).' h':number_format($h/24,1).' days');
+    $statusLabels=['unassigned'=>'Awaiting reviewer','needs_feedback'=>'Needs feedback','in_review'=>'In review','awaiting_owner'=>'Feedback sent','completed'=>'Completed'];
+    $bars=function(array $data) {$max=max(1,...array_values($data)?:[1]);$out='<div class="report-bars">';foreach($data as $label=>$n)$out.='<div class="report-bar"><span>'.esc((string)$label).'</span><svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="10" rx="3" class="track"/>'.($n?'<rect width="'.round($n/$max*100,1).'" height="10" rx="3" class="fill"/>':'').'</svg><b>'.(int)$n.'</b></div>';return $out.'</div>';};
+?>
+<section class="metrics" aria-label="Report totals">
+<div class="panel metric"><div class="metric-top"><p>All projects</p><span class="metric-icon"><?= adminIcon('folder') ?></span></div><strong><?= $r['projects'] ?></strong><small><?= $r['uploads'] ?> blueprint uploads · <?= $r['projects']-$r['uploads'] ?> design submissions</small></div>
+<div class="panel metric"><div class="metric-top"><p>Completed reviews</p><span class="metric-icon"><?= adminIcon('check') ?></span></div><strong><?= $r['completed'] ?></strong><small><?= $r['projects']?round($r['completed']/$r['projects']*100):0 ?>% of all projects</small></div>
+<div class="panel metric"><div class="metric-top"><p>Files stored</p><span class="metric-icon"><?= adminIcon('inbox') ?></span></div><strong><?= $r['files'] ?></strong><small><?= number_format($r['bytes']/1048576,1) ?> MB from <?= $r['owners'] ?> <?= $r['owners']===1?'owner':'owners' ?></small></div>
+<div class="panel metric"><div class="metric-top"><p>Conversation</p><span class="metric-icon"><?= adminIcon('reviewer') ?></span></div><strong><?= $r['comments']+$r['feedback'] ?></strong><small><?= $r['comments'] ?> comments · <?= $r['feedback'] ?> published feedback</small></div>
+</section>
+<div class="report-grid">
+<section class="panel" aria-labelledby="rep-status"><h2 id="rep-status">Projects by review status</h2><?php $st=[];foreach($statusLabels as $k=>$label)$st[$label]=(int)($r['status'][$k]??0);echo $bars($st); ?></section>
+<section class="panel" aria-labelledby="rep-kind"><h2 id="rep-kind">Projects by building type</h2><?= $r['kinds']?$bars($r['kinds']):'<p class="hint">No projects yet.</p>' ?></section>
+</div>
+<section class="panel" aria-labelledby="rep-months"><div class="section-heading"><div><h2 id="rep-months">New projects per month</h2><p class="hint">Last 12 months · UTC</p></div></div>
+<?php $mMax=max(1,...array_values($r['months']));$keys=array_keys($r['months']);$last=end($keys);$peak=array_search(max($r['months']),$r['months'],true); ?>
+<svg class="report-months" viewBox="0 0 720 230" role="img" aria-label="New projects per month for the last 12 months; full numbers in the table below.">
+<?php foreach($mMax%2?[0,1]:[0,.5,1] as $g): $y=190-$g*160; /* middle line only when it lands on a whole number */ ?><line x1="34" x2="716" y1="<?= $y ?>" y2="<?= $y ?>" class="grid"/><text x="28" y="<?= $y+4 ?>" class="axis" text-anchor="end"><?= round($mMax*$g) ?></text><?php endforeach; ?>
+<?php $i=0;foreach($r['months'] as $m=>$n): $x=46+$i*56;$h=$n/$mMax*160;$lab=gmdate('M Y',strtotime($m.'-01 UTC')); ?>
+<g class="mbar"><title><?= esc($lab) ?>: <?= $n ?> <?= $n===1?'project':'projects' ?></title><rect x="<?= $x-8 ?>" y="20" width="52" height="190" class="hit"/><?php if($n): ?><rect x="<?= $x ?>" y="<?= round(190-$h,1) ?>" width="36" height="<?= round($h,1) ?>" rx="4" class="fill"/><?php endif; ?>
+<?php if($n&&($m===$peak||$m===$last)): ?><text x="<?= $x+18 ?>" y="<?= round(184-$h,1) ?>" class="val" text-anchor="middle"><?= $n ?></text><?php endif; ?><text x="<?= $x+18 ?>" y="210" class="axis" text-anchor="middle"><?= gmdate('M',strtotime($m.'-01 UTC')) ?></text></g>
+<?php $i++;endforeach; ?></svg>
+<details class="report-table"><summary>Show as table</summary><table><thead><tr><th>Month</th><th>New projects</th></tr></thead><tbody><?php foreach($r['months'] as $m=>$n): ?><tr><td><?= esc(gmdate('F Y',strtotime($m.'-01 UTC'))) ?></td><td><?= $n ?></td></tr><?php endforeach; ?></tbody></table></details>
+</section>
+<div class="report-grid">
+<section class="panel" aria-labelledby="rep-time"><h2 id="rep-time">Response times</h2><p class="hint">Median across all projects, so one slow project does not skew it.</p><div class="report-times"><div><span>Submission → reviewer assigned</span><strong><?= $fmtHours($r['hours_to_assign']) ?></strong></div><div><span>Submission → first published feedback</span><strong><?= $fmtHours($r['hours_to_feedback']) ?></strong></div></div></section>
+<section class="panel" aria-labelledby="rep-accounts"><h2 id="rep-accounts">Active accounts</h2><?= $bars(['Owners'=>(int)($r['roles']['user']??0),'Sub-admins'=>(int)($r['roles']['sub_admin']??0),'Admins'=>(int)($r['roles']['admin']??0)]) ?></section>
+</div>
+<section class="panel" aria-labelledby="rep-load"><h2 id="rep-load">Reviewer workload</h2>
+<?php if(!$r['reviewers']): emptyState('No reviewers yet','Promote an account to Sub-admin in Users & roles.'); else: ?>
+<div class="table-scroll"><table><thead><tr><th>Reviewer</th><th>Role</th><th>Assigned</th><th>Open</th><th>Completed</th><th>Published feedback</th></tr></thead><tbody>
+<?php foreach($r['reviewers'] as $rv): ?><tr><td><strong><?= esc($rv['name']) ?></strong></td><td><?= badge($rv['role']) ?></td><td><?= (int)$rv['assigned'] ?></td><td><?= (int)$rv['open'] ?></td><td><?= (int)$rv['completed'] ?></td><td><?= (int)$rv['feedback'] ?></td></tr><?php endforeach; ?>
+</tbody></table></div><?php endif; ?></section>
+<p class="hint report-note">Generated <?= gmdate('M j, Y · H:i') ?> UTC. Download the CSV for one row per project.</p>
 <?php endif; ?>
 <?php if($view==='reviewers'): ?><section class="panel" id="assignment"><h2>Assigned reviewer management</h2><p class="hint">Assign or reassign the project you pick below to an active Admin or Sub admin.</p><?php if($project): ?><form method="post" action="admin-action.php" class="stack"><?php csrfField();hidden('action','assign');hidden('project_id',(int)$project['id']);hidden('version',(int)$project['version']); ?><label>Project<input value="<?= esc($project['name']) ?>" readonly></label><label>Reviewer<select name="reviewer_id"><option value="0">Unassigned</option><?php foreach($reviewers as $r): ?><option value="<?= (int)$r['id'] ?>" <?= (int)$project['assigned_to']===(int)$r['id']?'selected':'' ?>><?= esc($r['name'].' · '.str_replace('_',' ',$r['role'])) ?></option><?php endforeach; ?></select></label><label>Your current password<input type="password" name="password" autocomplete="current-password" required></label><p class="hint">Reassignment immediately removes the previous Sub-admin’s access to this project.</p><button class="primary">Assign project</button></form><?php else: emptyState('Select a project first','New submissions will appear in the project list below.'); endif; ?></section>
 <?php endif; ?>

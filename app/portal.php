@@ -3,6 +3,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 $service=new AdminService($db);
+require_once __DIR__ . '/Uploads.php';
+$uploads=new Uploads($db,$service,getenv('ARCHISPACE_UPLOAD_DIR')?:dirname(__DIR__).'/storage/uploads');
 function textInput(array $source,string $key,string $default=''): string {
     $value=$source[$key]??$default;if(!is_string($value))throw new InvalidArgumentException('Invalid input.');return $value;
 }
@@ -27,7 +29,7 @@ function portalHeader(string $title,array $user): void {
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.esc($title).' | Archispace</title><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/theme.css"><link rel="stylesheet" href="assets/portal.css">'.($owner?'<link rel="stylesheet" href="assets/dashboard.css">':'').'<script src="assets/portal.js" defer></script><script src="assets/tilt.js" defer></script></head><body'.($owner?' class="dashboard"':'').'><header class="portal-nav"><a class="brand" href="'.esc($home).'"><span class="brand-mark">'.icon('imgArchispaceMark',$prefix).'</span>archispace</a><nav aria-label="Workspace">';
     if($role==='admin')echo '<a href="admin.php">Overview</a><a href="admin.php?view=queue">All projects</a><a href="admin.php?view=users">Users &amp; roles</a><a href="admin.php?view=reviewers">Reviewers</a><a href="admin.php?view=audit">Audit log</a>';
     elseif($role==='sub_admin')echo '<a href="subadmin.php">Assigned projects</a><a href="subadmin.php?published=1">My reviews</a><a href="#review-guide">Review guide</a>';
-    else echo '<a href="dashboard.php">Dashboard</a><a href="studio.php">Design studio</a>'.($onProfile?'':'<a href="profile.php#submissions">My submissions</a>').'<a href="dashboard.php?tab=reports">Reports and feedback</a>';
+    else echo '<a href="dashboard.php">Dashboard</a><a href="profile.php#upload">Upload blueprints</a><a href="profile.php#submissions">My uploads</a><a href="dashboard.php?tab=reports">Reports and feedback</a>';
     // Owners get the dashboard's account area (account link, then logout); staff keep their role badge.
     echo '</nav><div class="nav-account">';
     if($owner)echo accountLink($user);
@@ -35,12 +37,14 @@ function portalHeader(string $title,array $user): void {
     echo '<form action="logout.php" method="post">';csrfField();echo '<button>'.icon('imgLogOut',$prefix).'Logout</button></form>'.($owner?'':accountLink($user)).'</div></header><main class="portal-main">';
     if(isset($_SESSION['portal_notice'])){echo '<div class="notice" role="status">'.esc($_SESSION['portal_notice']).'</div>';unset($_SESSION['portal_notice']);}
 }
-function siteFooter(): string {
-    return '<footer class="site-footer"><span>Archispace · Concept planning</span><nav aria-label="Footer"><a href="studio.php?tool=guide">Quick guide</a><button type="button" data-open="about-dialog">About Archispace</button><button type="button" data-open="help-dialog">Privacy &amp; help</button></nav><small>© Archispace</small></footer>'
+function siteFooter(?array $user=null): string {
+    // The quick guide is the studio tour, so only staff get the link.
+    $guide=$user===null||$user['role']!=='user'?'<a href="studio.php?tool=guide">Quick guide</a>':'';
+    return '<footer class="site-footer"><span>Archispace · Concept planning</span><nav aria-label="Footer">'.$guide.'<button type="button" data-open="about-dialog">About Archispace</button><button type="button" data-open="help-dialog">Privacy &amp; help</button></nav><small>© Archispace</small></footer>'
     .'<dialog id="about-dialog" aria-labelledby="about-title"><div class="section-heading"><h2 id="about-title">About Archispace</h2><button type="button" data-close="about-dialog" aria-label="Close">×</button></div><p>Design a floor plan, explore site conditions and compare flood and storm scenarios. Save working designs in My designs, and submit a copy when you want human feedback.</p><p>Readiness reports give illustrative estimates. Ask qualified professionals to verify dimensions, structure, drainage and local code requirements before construction.</p></dialog>'
     .'<dialog id="help-dialog" aria-labelledby="help-title"><div class="section-heading"><h2 id="help-title">Your account &amp; privacy</h2><button type="button" data-close="help-dialog" aria-label="Close">×</button></div><p>ARCHIspace stores your name, email, phone number, date of birth, hashed password, and verification status on the server. Working plans stay in this browser. Submitted review snapshots and uploaded blueprint images are stored on the server. Admins and assigned reviewers can access submitted designs.</p><p>Your session ends after 30 minutes of inactivity or 8 hours in total. This concept-planning tool does not replace professional architecture or engineering advice. For account assistance, contact your project administrator.</p></dialog>';
 }
-function portalFooter(): void {echo '</main>'.siteFooter().'</body></html>';}
+function portalFooter(): void {global $user;echo '</main>'.siteFooter(is_array($user??null)?$user:null).'</body></html>';}
 function emptyState(string $heading,string $text): void {echo '<div class="empty-state"><h3>'.esc($heading).'</h3><p>'.esc($text).'</p></div>';}
 function feedbackComposer(array $project,array $user,array $feedback): void {
     $draft=null;foreach($feedback as $f)if($f['status']==='draft'&&(int)$f['author_id']===(int)$user['id']){$draft=$f;break;}

@@ -34,9 +34,16 @@ function migrateAccounts(PDO $db): void {
         }
         $db->exec(file_get_contents(__DIR__ . '/admin-schema.sql'));
         $db->exec(file_get_contents(__DIR__ . '/designs-schema.sql'));
+        // Blueprint uploads carry the lot location and the Project NOAH site assessment made at upload time.
+        $projectColumns = array_column($db->query('PRAGMA table_info(projects)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+        foreach (['lat'=>'REAL','lng'=>'REAL','site_json'=>'TEXT'] as $name=>$definition) {
+            if (!in_array($name, $projectColumns, true)) $db->exec("ALTER TABLE projects ADD COLUMN $name $definition");
+        }
         $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(4,strftime('%s','now'))");
         $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(5,strftime('%s','now'))");
         $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(6,strftime('%s','now'))");
+        $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(7,strftime('%s','now'))");
+        $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(8,strftime('%s','now'))");
         $db->exec('COMMIT');
     } catch (Throwable $e) { $db->exec('ROLLBACK'); throw $e; }
 }

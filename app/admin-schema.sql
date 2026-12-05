@@ -49,3 +49,21 @@ CREATE TABLE IF NOT EXISTS invitations (
 );
 CREATE TABLE IF NOT EXISTS app_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
 INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(2,strftime('%s','now'));
+CREATE TABLE IF NOT EXISTS project_files (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ public_id TEXT NOT NULL UNIQUE,
+ project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+ original_name TEXT NOT NULL,
+ mime TEXT NOT NULL CHECK(mime IN ('image/png','image/jpeg','application/pdf')),
+ size INTEGER NOT NULL,
+ created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS project_files_project ON project_files(project_id);
+CREATE TABLE IF NOT EXISTS project_comments (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+ author_id INTEGER NOT NULL REFERENCES users(id),
+ body TEXT NOT NULL,
+ created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS project_comments_project ON project_comments(project_id, created_at);

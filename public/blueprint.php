@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
-$currentUser = requireUser(true);
+$currentUser = requireStaff(false,true);
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: private, no-store');
 // Configure a persistent private directory OUTSIDE the document root in production.

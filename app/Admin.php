@@ -109,6 +109,50 @@ final class AdminService {
         if($u['role']==='admin')$s['active_users']=(int)$this->db->query("SELECT count(*) FROM users WHERE status='active' AND verified_at IS NOT NULL")->fetchColumn();
         $q=$this->db->prepare("SELECT count(*) FROM feedback f JOIN projects p ON p.id=f.project_id WHERE f.author_id=? AND f.status='draft'".($u['role']==='sub_admin'?' AND p.assigned_to=?':''));$q->execute($u['role']==='sub_admin'?[$actor,$actor]:[$actor]);$s['drafts']=(int)$q->fetchColumn();return $s;
     }
+    /**
+     * Overall project report for Admins: totals, status and type breakdowns, the last 12 months,
+     * reviewer workload and response times. $rows=true also returns one line per project (CSV export).
+     */
+    public function report(int $actor, bool $rows=false): array {
+        $this->staff($actor,true);
+        $one=fn(string $sql)=>$this->db->query($sql)->fetchColumn();
+        $pairs=fn(string $sql)=>$this->db->query($sql)->fetchAll(PDO::FETCH_KEY_PAIR);
+        $upload="state_json LIKE '%\"kind\":\"upload\"%'";
+        $r=[
+            'projects'=>(int)$one('SELECT count(*) FROM projects'),
+            'uploads'=>(int)$one("SELECT count(*) FROM projects WHERE $upload"),
+            'completed'=>(int)$one("SELECT count(*) FROM projects WHERE status='completed'"),
+            'files'=>(int)$one('SELECT count(*) FROM project_files'),
+            'bytes'=>(int)$one('SELECT COALESCE(sum(size),0) FROM project_files'),
+            'comments'=>(int)$one('SELECT count(*) FROM project_comments'),
+            'feedback'=>(int)$one("SELECT count(*) FROM feedback WHERE status='published'"),
+            'owners'=>(int)$one("SELECT count(DISTINCT owner_id) FROM projects"),
+            'roles'=>$pairs("SELECT role,count(*) FROM users WHERE status='active' AND verified_at IS NOT NULL GROUP BY role"),
+            'status'=>$pairs('SELECT status,count(*) FROM projects GROUP BY status'),
+            'kinds'=>$pairs('SELECT kind,count(*) FROM projects GROUP BY kind ORDER BY count(*) DESC'),
+        ];
+        // Last 12 calendar months (UTC), oldest first, months with no projects included as zero.
+        $byMonth=$pairs("SELECT strftime('%Y-%m',created_at,'unixepoch'),count(*) FROM projects WHERE created_at>=".gmmktime(0,0,0,(int)gmdate('n')-11,1)." GROUP BY 1");
+        $r['months']=[];
+        for($i=11;$i>=0;$i--){$key=gmdate('Y-m',gmmktime(0,0,0,(int)gmdate('n')-$i,1));$r['months'][$key]=(int)($byMonth[$key]??0);}
+        $r['reviewers']=$this->db->query("SELECT u.name,u.role,
+            (SELECT count(*) FROM projects p WHERE p.assigned_to=u.id) AS assigned,
+            (SELECT count(*) FROM projects p WHERE p.assigned_to=u.id AND p.status<>'completed') AS open,
+            (SELECT count(*) FROM projects p WHERE p.assigned_to=u.id AND p.status='completed') AS completed,
+            (SELECT count(*) FROM feedback f WHERE f.author_id=u.id AND f.status='published') AS feedback
+            FROM users u WHERE u.role IN ('admin','sub_admin') AND u.status='active' ORDER BY assigned DESC,u.name")->fetchAll(PDO::FETCH_ASSOC);
+        // Hours from submission to assignment and to the first published feedback; medians resist one slow outlier.
+        $median=function(array $v): ?float {if(!$v)return null;sort($v);$n=count($v);return $n%2?$v[intdiv($n,2)]:($v[$n/2-1]+$v[$n/2])/2;};
+        $toAssign=array_map('floatval',$this->db->query('SELECT (assigned_at-created_at)/3600.0 FROM projects WHERE assigned_at IS NOT NULL AND assigned_at>=created_at')->fetchAll(PDO::FETCH_COLUMN));
+        $toFeedback=array_map('floatval',$this->db->query("SELECT (min(f.published_at)-p.created_at)/3600.0 FROM projects p JOIN feedback f ON f.project_id=p.id AND f.status='published' AND f.published_at IS NOT NULL GROUP BY p.id")->fetchAll(PDO::FETCH_COLUMN));
+        $r['hours_to_assign']=$median($toAssign);$r['hours_to_feedback']=$median($toFeedback);
+        if($rows)$r['rows']=$this->db->query("SELECT p.id,p.name,o.name AS owner,o.email AS owner_email,p.kind,CASE WHEN p.$upload THEN 'upload' ELSE 'design' END AS type,p.status,
+            r.name AS reviewer,(SELECT count(*) FROM project_files x WHERE x.project_id=p.id) AS files,(SELECT count(*) FROM project_comments x WHERE x.project_id=p.id) AS comments,
+            (SELECT count(*) FROM feedback x WHERE x.project_id=p.id AND x.status='published') AS feedback,p.created_at,p.assigned_at,
+            (SELECT min(x.published_at) FROM feedback x WHERE x.project_id=p.id AND x.status='published') AS first_feedback
+            FROM projects p JOIN users o ON o.id=p.owner_id LEFT JOIN users r ON r.id=p.assigned_to ORDER BY p.id")->fetchAll(PDO::FETCH_ASSOC);
+        return $r;
+    }
     public function auditRows(int $actor): array {$this->staff($actor,true);return $this->db->query('SELECT a.*,u.name AS actor_name FROM audit_log a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);}
     public function invite(int $actor,string $email,Closure $send): void {
         $email=Auth::email($email);$raw=bin2hex(random_bytes(32));$hash=hash('sha256',$raw);

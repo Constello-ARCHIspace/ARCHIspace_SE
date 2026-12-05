@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/bootstrap.php';
-$currentUser = requireUser();
+$currentUser = requireStaff();
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(24));
 $appTitle = 'Design Studio';
 $defaultProjectName = 'Untitled house';
@@ -340,7 +340,7 @@ canvas#plan2d{display:none;cursor:default}
     </details>
     <details class="sect" name="studio-site"><summary>Walls and roof</summary>
       <div class="field"><label>Raised floor <output></output></label><input type="range" data-s="site.floorRaise" data-a="r" data-u=" m" min="0" max="5" step="0.1"></div><div class="field"><label>Wall height <output></output></label><input type="range" data-s="site.wall" data-a="r" data-u=" m" min="2.2" max="4.5" step="0.1"></div>
-      <div class="field"><label>Roof</label><select data-s="site.roof" data-a="r"><option value="off">Open (interior view)</option><option value="flat">Flat roof</option><option value="gable">Gable roof</option></select></div>
+      <div class="field"><label>Roof</label><select data-s="site.roof" data-a="r"><option value="off">Open (interior view)</option><option value="flat">Flat roof</option><option value="gable">Gable roof</option><option value="hip">Hip roof</option><option value="shed">Shed roof (single slope)</option></select></div>
       <div class="row"><div class="field"><label>Walls</label><input type="color" data-s="site.wallColor" data-a="r"></div><div class="field"><label>Roof</label><input type="color" data-s="site.roofColor" data-a="r"></div></div>
     </details>
   </div>
@@ -612,7 +612,23 @@ function roomBase(r){const L=lvl(r);return L?groundDatum()+stackH(L):roomPad(r)}
 function coverAbove(r){const L=lvl(r)+1,up=S.rooms.filter(o=>lvl(o)===L&&Math.abs(o.x-r.x)<(o.w+r.w)/2-.01&&Math.abs(o.z-r.z)<(o.d+r.d)/2-.01);if(!up.length)return 0;for(let i=0;i<5;i++)for(let j=0;j<5;j++){const x=r.x+(i/4-.5)*(r.w-.1),z=r.z+(j/4-.5)*(r.d-.1);if(!up.some(o=>inRoom(o,x,z,.01)))return 1}return 2}
 // Wall height of a room. With upper floors, every Floor 1 room reaches the same top line (the datum
 // plus Floor 1's height), so there is no gap under Floor 2 when Floor 1 rooms step with the terrain.
-function wallH(r){const L=lvl(r),h=floorH(L);return !L&&S.floors.length>1?h+Math.max(0,groundDatum()-roomPad(r)):h}
+function wallH(r){const L=lvl(r);let h=floorH(L);
+ // A room's own height applies only where nothing is built on top of it; built-over rooms keep the floor height.
+ if(Number(r.h)>0&&coverAbove(r)===0)h=clamp(Number(r.h),2.2,8);
+ return !L&&S.floors.length>1?h+Math.max(0,groundDatum()-roomPad(r)):h}
+// Extra per-room fields, validated on load: own wall height and roof (style, turn, pitch, joined group).
+const ROOF_STYLES=['off','flat','gable','hip','shed'],ROOF_NAMES={off:'Open (no roof)',flat:'Flat',gable:'Gable',hip:'Hip',shed:'Shed (single slope)'};
+function roomExtras(r){const o={};const h=Number(r.h);if(h>0)o.h=clamp(h,2.2,8);if(ROOF_STYLES.includes(r.roof))o.roof=r.roof;
+ const rot=Number(r.roofRot);if([90,180,270].includes(rot))o.roofRot=rot;const pi=Number(r.roofPitch);if(pi>0)o.roofPitch=clamp(pi,8,50);
+ const gr=Number(r.roofGroup);if(Number.isInteger(gr)&&gr>0)o.roofGroup=gr;return o}
+const roofStyleOf=r=>ROOF_STYLES.includes(r.roof)?r.roof:(ROOF_STYLES.includes(S.site.roof)?S.site.roof:'off');
+/* ---------- rooms never overlap ---------- */
+// Rooms on the same floor may share a wall but never occupy the same space (0.01 m tolerance).
+function overlapRoom(r,x=r.x,z=r.z,w=r.w,d=r.d,L=lvl(r)){return S.rooms.find(o=>o!==r&&lvl(o)===L&&Math.abs(o.x-x)<(o.w+w)/2-.01&&Math.abs(o.z-z)<(o.d+d)/2-.01)||null}
+// Pushes a proposed position out of any room it overlaps, the shorter way out, so a dragged room slides along its neighbours.
+function resolveRoomPos(r,x,z){for(let i=0;i<8;i++){const o=overlapRoom(r,x,z);if(!o)return[x,z];const px=(o.w+r.w)/2-Math.abs(x-o.x),pz=(o.d+r.d)/2-Math.abs(z-o.z);if(px<=pz)x+=(x>=o.x?1:-1)*px;else z+=(z>=o.z?1:-1)*pz}return overlapRoom(r,x,z)?null:[x,z]}
+const overlapMsg=o=>'Rooms can sit side by side but not inside each other: that would overlap '+o.name+'.';
+function overlapPairs(){let n=0;S.rooms.forEach((r,i)=>S.rooms.slice(i+1).forEach(o=>{if(lvl(o)===lvl(r)&&Math.abs(o.x-r.x)<(o.w+r.w)/2-.01&&Math.abs(o.z-r.z)<(o.d+r.d)/2-.01)n++}));return n}
 /* ---------- fit check: does a floor sit on the floor below? ---------- */
 // Samples the floor's rooms on a 0.25 m grid. A sample with no room below it is overhang.
 // Returns the overhang area, the furthest overhang distance and its compass side, the overhang cells
@@ -668,7 +684,7 @@ function clearWorld(){if(!world)return;world.traverse(n=>{if(n.geometry)n.geomet
 function makeLabel(text){const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.fillStyle='rgba(10,16,24,.82)';x.beginPath();x.roundRect?x.roundRect(6,10,500,76,38):x.rect(6,10,500,76);x.fill();x.strokeStyle='#f2b84b';x.lineWidth=3;x.stroke();x.fillStyle='#f4f7fb';x.font='600 36px Inter,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,256,50,470);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,fog:false}));s.scale.set(3.4,.64,1);s.renderOrder=10;return s}
 function rebuild(){
  planCache=null;datumCache=null;ensureFloors();updateSummary();renderFloorUI();if(!scene){updateRoofVisibility();draw2D();return}
- clearWorld();buildTerrain();buildRiver();buildLotBoundary3D();S.rooms.forEach(buildRoom);S.objects.forEach(buildObject);buildFlood();buildComparison();
+ clearWorld();buildTerrain();buildRiver();buildLotBoundary3D();S.rooms.forEach(buildRoom);buildJoinedRoofs();S.objects.forEach(buildObject);buildFlood();buildComparison();
  updateRoofVisibility();
  const m=Math.max(S.site.width,S.site.depth)*.8;const c=sun.shadow.camera;c.left=-m;c.right=m;c.top=m;c.bottom=-m;c.near=1;c.far=160;c.updateProjectionMatrix();
  const base=baseY();stage.position.y=base-.05;stageGrid.position.y=base-.04;
@@ -706,10 +722,35 @@ function buildRoom(r){
  if(covered===2){}
  // Partly built over: a flat slab (terrace) instead of a roof, flush with the floor above.
  else if(covered===1){const m=slabMesh(r,openingsBelow(r,L),shade(S.site.wallColor,.92),T);m.position.y+=FLOOR+wh;m.castShadow=m.receiveShadow=true;g.add(m)}
- else if(S.site.roof==='flat'){const m=new THREE.Mesh(new THREE.BoxGeometry(r.w+.5,.2,r.d+.5),mat(S.site.roofColor,{r:.8}));m.position.y=FLOOR+wh+.1;m.castShadow=m.receiveShadow=true;m.userData.isRoof=true;roofMeshes.push(m);g.add(m)}
- else if(S.site.roof==='gable'){const rx=r.w>=r.d,span=(rx?r.d:r.w)+.7,len=(rx?r.w:r.d)+.7,rise=span*.26,sh=new THREE.Shape();sh.moveTo(-span/2,0);sh.lineTo(span/2,0);sh.lineTo(0,rise);sh.closePath();const geo=new THREE.ExtrudeGeometry(sh,{depth:len,bevelEnabled:false});geo.translate(0,0,-len/2);const m=new THREE.Mesh(geo,mat(S.site.roofColor,{r:.8}));m.rotation.y=rx?Math.PI/2:0;m.position.y=FLOOR+wh;m.castShadow=m.receiveShadow=true;m.userData.isRoof=true;roofMeshes.push(m);g.add(m)}
+ else if(!roofJoined(r)){const m=roofMesh(roofStyleOf(r),r.w+.5,r.d+.5,r);if(m){m.position.y=FLOOR+wh;g.add(m)}}
  world.add(g);
  if(showLabels){const lb=makeLabel(r.name);lb.position.set(r.x,pad+FLOOR+wh+.7,r.z);lb.userData.labelFor=r.id;world.add(lb)}}
+// A roof for a w×d footprint (overhang included), base at y=0. Ridge or slope follows the longer side unless turned.
+function roofMesh(style,w,d,r){if(!['flat','gable','hip','shed'].includes(style))return null;const rot=Number(r?.roofRot)||0,pitch=(Number(r?.roofPitch)||27)*Math.PI/180;let m;
+ if(style==='flat'){const bg=new THREE.BoxGeometry(w,.2,d);bg.translate(0,.1,0);m=new THREE.Mesh(bg,mat(S.site.roofColor,{r:.8}))}
+ else{const turn=rot%180===90,alongX=(w>=d)!==turn,len=alongX?w:d,span=alongX?d:w,geo=new THREE.BufferGeometry();let v;
+  if(style==='gable'){const h=Math.tan(pitch)*span/2,A=len/2,B=span/2;v=[-A,0,-B,A,0,-B,A,h,0, -A,0,-B,A,h,0,-A,h,0, A,0,B,-A,0,B,-A,h,0, A,0,B,-A,h,0,A,h,0, -A,0,-B,-A,h,0,-A,0,B, A,0,B,A,h,0,A,0,-B, -A,0,-B,-A,0,B,A,0,B, -A,0,-B,A,0,B,A,0,-B]}
+  else if(style==='hip'){const B=span/2,A=len/2,h=Math.tan(pitch)*B,q=Math.max(0,A-B);v=[-A,0,-B,A,0,-B,q,h,0, -A,0,-B,q,h,0,-q,h,0, A,0,B,-A,0,B,-q,h,0, A,0,B,-q,h,0,q,h,0, -A,0,B,-A,0,-B,-q,h,0, A,0,-B,A,0,B,q,h,0, -A,0,-B,-A,0,B,A,0,B, -A,0,-B,A,0,B,A,0,-B]}
+  else{const h=Math.tan(pitch)*span*.5,A=len/2,B=span/2,s=rot>=180?-1:1;v=[-A,0,-B*s,A,0,-B*s,A,h,B*s, -A,0,-B*s,A,h,B*s,-A,h,B*s, -A,0,B*s,A,0,B*s,A,h,B*s, -A,0,B*s,A,h,B*s,-A,h,B*s, -A,0,-B*s,-A,h,B*s,-A,0,B*s, A,0,-B*s,A,0,B*s,A,h,B*s, -A,0,-B*s,-A,0,B*s,A,0,B*s, -A,0,-B*s,A,0,B*s,A,0,-B*s]}
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(v),3));geo.computeVertexNormals();
+  m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:S.site.roofColor,roughness:.8,side:THREE.DoubleSide}));if(!alongX)m.rotation.y=Math.PI/2}
+ m.castShadow=m.receiveShadow=true;m.userData.isRoof=true;roofMeshes.push(m);return m}
+// Joined roofs: rooms with the same roofGroup on one floor, all open to the sky. One continuous roof when together they
+// fill their bounding rectangle; otherwise each keeps its own roof at the group's common height.
+function roomGroup(r){const g=Number(r?.roofGroup);return g?S.rooms.filter(o=>Number(o.roofGroup)===g&&lvl(o)===lvl(r)):[r]}
+function roofJoined(r){const g=roomGroup(r).filter(o=>coverAbove(o)===0);if(g.length<2||!g.includes(r))return false;
+ const x0=Math.min(...g.map(o=>o.x-o.w/2)),x1=Math.max(...g.map(o=>o.x+o.w/2)),z0=Math.min(...g.map(o=>o.z-o.d/2)),z1=Math.max(...g.map(o=>o.z+o.d/2));
+ return g.reduce((a,o)=>a+o.w*o.d,0)>=(x1-x0)*(z1-z0)*.98}
+function buildJoinedRoofs(){const done=new Set();for(const r of S.rooms){if(done.has(r)||!roofJoined(r))continue;const g=roomGroup(r).filter(o=>coverAbove(o)===0);g.forEach(o=>done.add(o));
+ const x0=Math.min(...g.map(o=>o.x-o.w/2)),x1=Math.max(...g.map(o=>o.x+o.w/2)),z0=Math.min(...g.map(o=>o.z-o.d/2)),z1=Math.max(...g.map(o=>o.z+o.d/2));
+ const m=roofMesh(roofStyleOf(r),x1-x0+.5,z1-z0+.5,r);if(!m)continue;m.position.set((x0+x1)/2,Math.max(...g.map(o=>roomBase(o)+FLOOR+wallH(o))),(z0+z1)/2);world.add(m)}}
+// Rooms that touch this one along a wall (on the same floor, open to the sky) can share its roof.
+function touchingRooms(r){return S.rooms.filter(o=>o!==r&&lvl(o)===lvl(r)&&coverAbove(o)===0&&((Math.abs(Math.abs(o.x-r.x)-(o.w+r.w)/2)<.05&&Math.min(o.z+o.d/2,r.z+r.d/2)-Math.max(o.z-o.d/2,r.z-r.d/2)>.5)||(Math.abs(Math.abs(o.z-r.z)-(o.d+r.d)/2)<.05&&Math.min(o.x+o.w/2,r.x+r.w/2)-Math.max(o.x-o.w/2,r.x-r.w/2)>.5)))}
+function joinRoof(r){const near=touchingRooms(r);if(!near.length)return toast('Move a room so it shares a wall with '+r.name+', then join their roofs.');
+ const id=Number(r.roofGroup)||Math.max(0,...S.rooms.map(o=>Number(o.roofGroup)||0))+1,group=[r,...near,...near.flatMap(o=>roomGroup(o))];
+ const h=Math.max(...group.map(o=>Number(o.h)||floorH(lvl(o))));group.forEach(o=>{o.roofGroup=id;o.h=h;if(r.roof)o.roof=r.roof;else delete o.roof;if(r.roofRot)o.roofRot=r.roofRot;else delete o.roofRot;if(r.roofPitch)o.roofPitch=r.roofPitch;else delete o.roofPitch});
+ toast('Roof joined: '+[...new Set(group)].map(o=>o.name).join(', ')+'. Their walls now share one height.')}
+function splitRoof(r){delete r.roofGroup;toast(r.name+' now has its own roof.')}
 function buildModel(o){
  const g=new THREE.Group(),{w,d,h}=o,c=o.color||CAT[o.type].c;
  const box=(bw,bh,bd,x,y,z,col,op)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(bw,bh,bd),mat(col,op));m.position.set(x,y+bh/2,z);m.castShadow=m.receiveShadow=true;g.add(m);return m};
@@ -814,7 +855,9 @@ function stepPlay(dt){const sp=(keys.shift?6:3)*dt;let f=0,s=0;if(keys.w||keys.a
 function clampRoom(r){const sw=S.site.width,sd=S.site.depth;r.w=Math.min(r.w,sw);r.d=Math.min(r.d,sd);r.x=clamp(r.x,-sw/2+r.w/2,sw/2-r.w/2);r.z=clamp(r.z,-sd/2+r.d/2,sd/2-r.d/2)}
 function clampRooms(){S.rooms.forEach(clampRoom);S.objects.forEach(o=>{o.x=clamp(o.x,-S.site.width/2+.2,S.site.width/2-.2);o.z=clamp(o.z,-S.site.depth/2+.2,S.site.depth/2-.2)});S.river.pts.forEach(p=>{p.x=clamp(p.x,-S.site.width/2,S.site.width/2);p.z=clamp(p.z,-S.site.depth/2,S.site.depth/2)})}
 const objectsInRoom=r=>S.objects.filter(o=>lvl(o)===lvl(r)&&inRoom(r,o.x,o.z,T));
-function moveRoomTo(r,x,z){const sw=S.site.width,sd=S.site.depth;x=clamp(x,-sw/2+r.w/2,sw/2-r.w/2);z=clamp(z,-sd/2+r.d/2,sd/2-r.d/2);const dx=x-r.x,dz=z-r.z;if(!dx&&!dz)return[];const at=objectsInRoom(r);at.forEach(o=>{o.x+=dx;o.z+=dz});r.x=x;r.z=z;return at}
+function moveRoomTo(r,x,z,loud){const sw=S.site.width,sd=S.site.depth,cl=()=>{x=clamp(x,-sw/2+r.w/2,sw/2-r.w/2);z=clamp(z,-sd/2+r.d/2,sd/2-r.d/2)};cl();
+ if(overlapRoom(r,x,z)){const p=resolveRoomPos(r,x,z);if(p){[x,z]=p;cl()}const o=overlapRoom(r,x,z);if(o){if(loud)toast(overlapMsg(o));return[]}}
+ const dx=x-r.x,dz=z-r.z;if(!dx&&!dz)return[];const at=objectsInRoom(r);at.forEach(o=>{o.x+=dx;o.z+=dz});r.x=x;r.z=z;return at}
 function edgeSnap(r,x,z){const th=.35;let bx=th,bz=th,nx=x,nz=z;for(const o of S.rooms){if(o===r||lvl(o)!==lvl(r))continue;if(Math.abs(z-o.z)<(r.d+o.d)/2+th)for(const tx of[o.x+o.w/2+r.w/2,o.x-o.w/2-r.w/2,o.x-o.w/2+r.w/2,o.x+o.w/2-r.w/2]){const dd=Math.abs(tx-x);if(dd<bx){bx=dd;nx=tx}}if(Math.abs(x-o.x)<(r.w+o.w)/2+th)for(const tz of[o.z+o.d/2+r.d/2,o.z-o.d/2-r.d/2,o.z-o.d/2+r.d/2,o.z+o.d/2-r.d/2]){const dd=Math.abs(tz-z);if(dd<bz){bz=dd;nz=tz}}}return[nx,nz]}
 function wallSnap(o,x,z){let best=null,bd=.9;for(const r of S.rooms.filter(q=>lvl(q)===lvl(o)))for(const sd of[{h:1,off:-r.d/2,rot:0},{h:1,off:r.d/2,rot:180},{h:0,off:-r.w/2,rot:90},{h:0,off:r.w/2,rot:270}]){let d,px,pz;if(sd.h){const z0=r.z+sd.off,lo=r.x-r.w/2+o.w/2+.1,hi=r.x+r.w/2-o.w/2-.1;if(lo>hi)continue;d=Math.hypot(Math.max(0,Math.abs(x-r.x)-r.w/2),z-z0);px=clamp(Math.round(x*10)/10,lo,hi);pz=z0}else{const x0=r.x+sd.off,lo=r.z-r.d/2+o.w/2+.1,hi=r.z+r.d/2-o.w/2-.1;if(lo>hi)continue;d=Math.hypot(x-x0,Math.max(0,Math.abs(z-r.z)-r.d/2));pz=clamp(Math.round(z*10)/10,lo,hi);px=x0}if(d<bd){bd=d;const keep=Math.round(((o.rot%180)+180)%180)===(sd.h?0:90);best={x:px,z:pz,rot:keep?o.rot:sd.rot}}}return best}
 // Outside stairs and ladders snap flush against the nearest outer wall on their floor, facing outward
@@ -827,7 +870,7 @@ function exteriorSnap(o,x,z){const L=lvl(o),rs=S.rooms.filter(q=>lvl(q)===L);let
  return best}
 function placeObject(o,x,z){if(isOpening(o.type)){const w=wallSnap(o,x,z);if(w){o.x=w.x;o.z=w.z;o.rot=w.rot;return}}
  if(isExterior(o)){const w=exteriorSnap(o,x,z);if(w){o.x=w.x;o.z=w.z;o.rot=w.rot;return}}if(snapOn){x=Math.round(x/G)*G;z=Math.round(z/G)*G}o.x=clamp(x,-S.site.width/2+.2,S.site.width/2-.2);o.z=clamp(z,-S.site.depth/2+.2,S.site.depth/2-.2)}
-function placeRoom(r,x,z){if(snapOn){x=Math.round((x-r.w/2)/G)*G+r.w/2;z=Math.round((z-r.d/2)/G)*G+r.d/2}[x,z]=edgeSnap(r,x,z);return moveRoomTo(r,x,z)}
+function placeRoom(r,x,z){if(snapOn){x=Math.round((x-r.w/2)/G)*G+r.w/2;z=Math.round((z-r.d/2)/G)*G+r.d/2}[x,z]=edgeSnap(r,x,z);const p=resolveRoomPos(r,x,z);if(!p)return[];return moveRoomTo(r,p[0],p[1])}
 function freeSpot(w,d,L=curFloor){const sw=S.site.width,sd=S.site.depth,c=[];for(let z=-sd/2+d/2;z<=sd/2-d/2+.01;z+=.5)for(let x=-sw/2+w/2;x<=sw/2-w/2+.01;x+=.5)c.push([x,z]);c.sort((a,b)=>Math.hypot(a[0],a[1])-Math.hypot(b[0],b[1]));for(const[x,z]of c)if(!S.rooms.some(o=>lvl(o)===L&&Math.abs(o.x-x)<(o.w+w)/2-.01&&Math.abs(o.z-z)<(o.d+d)/2-.01)&&(S.river.pts.length<2||riverDist(x,z)>S.river.width/2+Math.max(w,d)/2+1))return{x:Math.round(x*4)/4,z:Math.round(z*4)/4};return{x:0,z:0}}
 
 /* ---------- add / remove ---------- */
@@ -846,8 +889,8 @@ function addObject(type){const c=CAT[type],ext=['outside','fireladder','ladder']
  S.objects.push(o);select({kind:'object',id:o.id});rebuild();commit();renderPanels();
  toast(ext?type+' added beside '+floorName(o.level)+' — drag it next to '+(c.stair==='outside'?'a door':'a window or door')+' on an outer wall':(c.stair==='inside'||c.stair==='fire')&&o.level>=S.floors.length-1?type+' added — add a floor above for it to reach':c.stair?type+' added — it rises to '+floorName(o.level+1)+'; place it inside a room on both floors':type+' added'+(c.out&&curFloor?' at ground level':''))}
 function removeSel(){if(!sel)return;if(sel.kind==='room')S.rooms=S.rooms.filter(r=>r.id!==sel.id);else S.objects=S.objects.filter(o=>o.id!==sel.id);sel=null;rebuild();commit();renderPanels()}
-function dupSel(){const it=getItem(sel);if(!it)return;if(sel.kind==='room'&&S.rooms.length>=MAX_ROOMS)return toast('A project can have up to '+MAX_ROOMS+' rooms');const n=JSON.parse(JSON.stringify(it));n.id=S.nextId++;n.x+=.75;n.z+=.75;if(sel.kind==='room'){clampRoom(n);S.rooms.push(n)}else S.objects.push(n);select({kind:sel.kind,id:n.id});rebuild();commit();renderPanels()}
-function rotSel(){const it=getItem(sel);if(!it||sel.kind==='room'){if(it){[it.w,it.d]=[it.d,it.w];clampRoom(it);rebuild();commit();renderPanels()}return}it.rot=(it.rot+90)%360;rebuild();commit();renderPanels()}
+function dupSel(){const it=getItem(sel);if(!it)return;if(sel.kind==='room'&&S.rooms.length>=MAX_ROOMS)return toast('A project can have up to '+MAX_ROOMS+' rooms');const n=JSON.parse(JSON.stringify(it));n.id=S.nextId++;if(sel.kind==='room'){delete n.roofGroup;const f=freeSpot(n.w,n.d,lvl(n));n.x=f.x;n.z=f.z;clampRoom(n);if(overlapRoom(n))return toast('No free space on this floor for a copy of '+it.name+'.');S.rooms.push(n)}else{n.x+=.75;n.z+=.75;S.objects.push(n)}select({kind:sel.kind,id:n.id});rebuild();commit();renderPanels()}
+function rotSel(){const it=getItem(sel);if(!it||sel.kind==='room'){if(it){[it.w,it.d]=[it.d,it.w];clampRoom(it);const o=overlapRoom(it);if(o){[it.w,it.d]=[it.d,it.w];clampRoom(it);return toast(overlapMsg(o))}rebuild();commit();renderPanels()}return}it.rot=(it.rot+90)%360;rebuild();commit();renderPanels()}
 function select(s){sel=s;const it=getItem(s);if(it&&lvl(it)!==curFloor){curFloor=lvl(it);renderFloorUI()}applySelection3D();renderInspector();renderOutliner();draw2D()}
 
 /* ---------- 2D plan ---------- */
@@ -931,7 +974,7 @@ plan.addEventListener('pointerdown',e=>{plan.setPointerCapture(e.pointerId);cons
 plan.addEventListener('pointermove',e=>{const p=toW(e);const c=$('coords');c.style.display='block';c.textContent=`x ${p.x.toFixed(2)}  z ${p.z.toFixed(2)}  elev ${terrainH(p.x,p.z).toFixed(2)} m`;if(!drag)return;
  if(drag.mode==='river'){const l=drag.pts[drag.pts.length-1],q={x:clamp(p.x,-S.site.width/2,S.site.width/2),z:clamp(p.z,-S.site.depth/2,S.site.depth/2)};if(Math.hypot(q.x-l.x,q.z-l.z)>.3)drag.pts.push(q)}
  else if(drag.mode==='pan'){pv.ox+=e.clientX-drag.px;pv.oy+=e.clientY-drag.py;drag.px=e.clientX;drag.py=e.clientY}
- else if(drag.mode==='resize'){const r=getItem(sel);if(r){const sx=r.x-r.w/2,sz=r.z-r.d/2;let nw=p.x-sx,nd=p.z-sz;if(snapOn){nw=Math.round(nw/G)*G;nd=Math.round(nd/G)*G}r.w=clamp(nw,1,S.site.width);r.d=clamp(nd,1,S.site.depth);r.x=sx+r.w/2;r.z=sz+r.d/2;clampRoom(r);drag.moved=true}}
+ else if(drag.mode==='resize'){const r=getItem(sel);if(r){const sx=r.x-r.w/2,sz=r.z-r.d/2;let nw=p.x-sx,nd=p.z-sz;if(snapOn){nw=Math.round(nw/G)*G;nd=Math.round(nd/G)*G}const keep=[r.w,r.d,r.x,r.z];r.w=clamp(nw,1,S.site.width);r.d=clamp(nd,1,S.site.depth);r.x=sx+r.w/2;r.z=sz+r.d/2;clampRoom(r);if(overlapRoom(r))[r.w,r.d,r.x,r.z]=keep;drag.moved=true}}
  else if(drag.mode==='move'){const it=getItem({kind:drag.kind,id:drag.id});if(!it)return;drag.moved=true;if(drag.kind==='room')placeRoom(it,p.x-drag.ox,p.z-drag.oz);else placeObject(it,p.x-drag.ox,p.z-drag.oz)}
  draw2D()});
 function endDrag(){if(!drag)return;const d=drag;drag=null;
@@ -977,7 +1020,7 @@ function updateRoofVisibility(){
  const sel=$('showSelect'),opts=[['all','Whole building'],['noroof','Without roof'],...(S.floors.length>1?S.floors.slice(0,-1).map((_,i)=>[String(i),'Up to '+floorName(i)]):[])];
  if(sel.options.length!==opts.length||[...sel.options].some((o,i)=>o.value!==opts[i][0]||o.text!==opts[i][1]))sel.replaceChildren(...opts.map(([v,t])=>new Option(t,v)));
  sel.value=String(m);sel.disabled=!modeSupported;
- sel.title=!modeSupported?'Available in 3D and Top views; the 2D plan already shows one floor at a time':S.site.roof==='off'?'No roof style is set (Site → Building), so Whole building and Without roof look the same':'Choose which floors and roof to show';
+ sel.title=!modeSupported?'Available in 3D and Top views; the 2D plan already shows one floor at a time':!roofMeshes.length?'No room has a roof (set one in Site → Building, or per room in its properties), so Whole building and Without roof look the same':'Choose which floors and roof to show';
 }
 
 /* ---------- views ---------- */
@@ -1013,7 +1056,7 @@ $('playBtn').onclick=()=>playMode?exitPlay():enterPlay();
 $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
 $('toolsToggle').onclick=()=>$('left').classList.toggle('open');$('inspToggle').onclick=()=>$('right').classList.toggle('open');
 document.querySelectorAll('[data-nudge]').forEach(b=>b.onclick=()=>nudge(...b.dataset.nudge.split(',').map(Number),false));
-function nudge(dx,dz,fine){const it=getItem(sel);if(!it){toast('Select a room or object first');return}const st=fine?.05:G;let carried=[];if(sel.kind==='room')carried=moveRoomTo(it,it.x+dx*st,it.z+dz*st);else{it.x=clamp(it.x+dx*st,-S.site.width/2+.2,S.site.width/2-.2);it.z=clamp(it.z+dz*st,-S.site.depth/2+.2,S.site.depth/2-.2)}if(world)syncLive(sel.kind,it),carried.forEach(o=>syncLive('object',o));draw2D();clearTimeout(nudgeTimer);nudgeTimer=setTimeout(()=>{rebuild();commit();renderPanels()},350)}
+function nudge(dx,dz,fine){const it=getItem(sel);if(!it){toast('Select a room or object first');return}const st=fine?.05:G;let carried=[];if(sel.kind==='room')carried=moveRoomTo(it,it.x+dx*st,it.z+dz*st,true);else{it.x=clamp(it.x+dx*st,-S.site.width/2+.2,S.site.width/2-.2);it.z=clamp(it.z+dz*st,-S.site.depth/2+.2,S.site.depth/2-.2)}if(world)syncLive(sel.kind,it),carried.forEach(o=>syncLive('object',o));draw2D();clearTimeout(nudgeTimer);nudgeTimer=setTimeout(()=>{rebuild();commit();renderPanels()},350)}
 window.addEventListener('keydown',e=>{const tg=(e.target.tagName||'');if(['INPUT','TEXTAREA','SELECT'].includes(tg)&&!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();keys[k]=true;keys.shift=e.shiftKey;
  if(playMode){if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='escape')exitPlay();return}
  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo();return}
@@ -1096,15 +1139,35 @@ function renderInspector(){
  if(!room)h+=F('Rotation (°)','rot',it.rot,15,0,359);
  if(room||it.type!=='Window')h+=`<label class="if full"><span>${room?'Floor colour':'Colour'}</span><input type="color" data-k="${room?'c':'color'}" value="${room?it.c:(it.color||CAT[it.type].c)}"></label>`;
  h+='</div>';if(room)h+=`<div class="help" style="margin-bottom:6px">Area ${(it.w*it.d).toFixed(1)} m² · perimeter ${(2*(it.w+it.d)).toFixed(1)} m</div>`;
+ if(room){const open=coverAbove(it)===0,st=roofStyleOf(it),grp=roomGroup(it).filter(o=>o!==it);
+  h+=`<div class="insp-sub"><b>Height &amp; roof</b>`;
+  if(!open)h+=`<p class="help">${floorName(lvl(it)+1)} is built over this room, so it uses the floor height (${floorH(lvl(it)).toFixed(1)} m) and has no roof of its own.</p>`;
+  else{h+=`<div class="insp-grid"><label class="if"><span>Wall height (m)</span><input type="number" data-k="rh" value="${Number(it.h)>0?r1(it.h):''}" placeholder="${floorH(lvl(it)).toFixed(1)} (floor)" step="0.1" min="2.2" max="8"></label>`;
+   h+=`<label class="if"><span>Roof style</span><select data-k="roof"><option value="">Project default (${ROOF_NAMES[ROOF_STYLES.includes(S.site.roof)?S.site.roof:'off']})</option>${ROOF_STYLES.map(k=>`<option value="${k}"${it.roof===k?' selected':''}>${ROOF_NAMES[k]}</option>`).join('')}</select></label>`;
+   if(['gable','hip','shed'].includes(st))h+=`<label class="if full"><span>Roof pitch <output>${Math.round(Number(it.roofPitch)||27)}°</output></span><input type="range" data-k="roofPitch" min="8" max="50" step="1" value="${Math.round(Number(it.roofPitch)||27)}"></label>`;
+   h+=`</div><div class="btnrow">${['gable','hip','shed'].includes(st)?`<button data-act="roofturn">↻ Turn roof</button>`:''}${grp.length?`<button data-act="roofsplit">Separate roof</button>`:`<button data-act="roofjoin">⊞ Join roof with neighbours</button>`}</div>`;
+   if(grp.length)h+=`<p class="help">Roof shared with ${grp.map(o=>esc(o.name)).join(', ')}${roofJoined(it)?' as one continuous roof.':'. They do not form a rectangle together, so each keeps its own roof at the same height.'} Changes to height or roof apply to all of them.</p>`}
+  h+='</div>'}
  h+=`<div class="btnrow"><button data-act="rot">⟳ ${room?'Swap W/D':'Rotate 90°'}</button><button data-act="dup">⧉ Duplicate</button><button data-act="del" class="danger">🗑 Delete</button></div>`;el.innerHTML=h}
 $('inspector').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const it=getItem(sel);if(!it)return;const room=sel.kind==='room';let v=e.target.value;
  if(k==='cage'||k==='landing')it[k]=e.target.checked;
  else if(k==='level'&&v==='roof'){it.level=S.floors.length-1;it.toRoof=true;curFloor=it.level;toast(it.type+' now reaches the roof')}
- else if(k==='level'){if(!room)delete it.toRoof;const L=clamp(Math.round(Number(v))||0,0,S.floors.length-1);if(room)objectsInRoom(it).forEach(o=>o.level=L);it.level=L;curFloor=L;toast((room?it.name:it.type)+' moved to '+floorName(L))}
- else if(k==='name')it.name=String(v).slice(0,40)||'Room';else if(k==='c'||k==='color')it[k]=v;else{v=Number(v);if(!Number.isFinite(v))return;
-  if(k==='x'||k==='z'){if(room)moveRoomTo(it,k==='x'?v:it.x,k==='z'?v:it.z);else it[k]=v}else if(k==='rot')it.rot=((v%360)+360)%360;else if(k==='w'||k==='d'){it[k]=clamp(v,room?1:.05,40);if(room)clampRoom(it)}else if(k==='h')it.h=clamp(v,.01,10);else if(k==='e')it.e=clamp(v,0,6)}
+ else if(k==='level'){if(!room)delete it.toRoof;const L=clamp(Math.round(Number(v))||0,0,S.floors.length-1);if(room){const o=overlapRoom(it,it.x,it.z,it.w,it.d,L);if(o){toast(overlapMsg(o)+' Move it to a free spot first.');renderPanels();return}delete it.roofGroup}if(room)objectsInRoom(it).forEach(o=>o.level=L);it.level=L;curFloor=L;toast((room?it.name:it.type)+' moved to '+floorName(L))}
+ else if(k==='name')it.name=String(v).slice(0,40)||'Room';else if(k==='c'||k==='color')it[k]=v;
+ else if(k==='roof'){roomGroup(it).forEach(m=>{if(v)m.roof=v;else delete m.roof})}
+ else if(k==='rh'&&v===''){delete it.h}
+ else{v=Number(v);if(!Number.isFinite(v))return;
+  if(k==='x'||k==='z'){if(room)moveRoomTo(it,k==='x'?v:it.x,k==='z'?v:it.z,true);else it[k]=v}else if(k==='rot')it.rot=((v%360)+360)%360;else if(k==='w'||k==='d'){const old=[it.w,it.d,it.x,it.z];it[k]=clamp(v,room?1:.05,40);if(room){clampRoom(it);const o=overlapRoom(it);if(o){[it.w,it.d,it.x,it.z]=old;toast(overlapMsg(o))}}}
+  else if(k==='rh'){if(v>0){it.h=clamp(v,2.2,8);roomGroup(it).forEach(m=>m.h=it.h)}else delete it.h}
+  else if(k==='roofPitch'){roomGroup(it).forEach(m=>m.roofPitch=clamp(v,8,50))}else if(k==='h')it.h=clamp(v,.01,10);else if(k==='e')it.e=clamp(v,0,6)}
  rebuild();commit();renderPanels()});
-$('inspector').addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(a==='rot')rotSel();else if(a==='dup')dupSel();else if(a==='del')removeSel()});
+$('inspector').addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(a==='rot')rotSel();else if(a==='dup')dupSel();else if(a==='del')removeSel();
+ else if(['roofturn','roofjoin','roofsplit'].includes(a)){const it=getItem(sel);if(!it)return;
+  // Gable and hip ridges turn between the two axes; a shed's high side goes round all four sides.
+  if(a==='roofturn'){const mod=roofStyleOf(it)==='shed'?360:180,n=((Number(it.roofRot)||0)+90)%mod;roomGroup(it).forEach(m=>{if(n)m.roofRot=n;else delete m.roofRot})}
+  else if(a==='roofjoin')joinRoof(it);else splitRoof(it);
+  rebuild();commit();renderPanels()}});
+$('inspector').addEventListener('input',e=>{if(e.target.dataset.k==='roofPitch'){const o=e.target.closest('label')?.querySelector('output');if(o)o.textContent=e.target.value+'°'}});
 function renderOutliner(){const el=$('outliner');el.innerHTML='';if(!S.rooms.length&&!S.objects.length){el.innerHTML='<div class="empty">Add a room to begin.</div>';return}
  const row=(kind,it,color,title,sub)=>{const d=document.createElement('div');d.className='li'+(sel&&sel.kind===kind&&sel.id===it.id?' sel':'');d.innerHTML=`<i style="background:${color}"></i><div>${esc(title)}<small>${esc(sub)}</small></div>`;const b=document.createElement('button');b.className='ghost';b.textContent='✕';b.title='Delete';b.onclick=ev=>{ev.stopPropagation();sel={kind,id:it.id};removeSel()};d.onclick=()=>select({kind,id:it.id});d.append(b);el.append(d)};
  const fl=it=>S.floors.length>1?'F'+(lvl(it)+1)+' · ':'';
@@ -1120,7 +1183,7 @@ function normalize(d){
  if(d.rooms&&d.site&&d.site.width!==undefined&&d.name!==undefined&&d.river){Object.assign(s.site,d.site);Object.assign(s.river,d.river);Object.assign(s.env,d.env||{});s.name=d.name}
  else if(d.site){const o=d.site;const m={width:'width',depth:'depth',ground:'groundElevation',hills:'hills',wall:'wallHeight'};for(const k in m)if(o[m[k]]!==undefined)s.site[k]=o[m[k]];if(o.terrainMaterial&&PAL[o.terrainMaterial])s.site.material=o.terrainMaterial;if(o.roof)s.site.roof=o.roof==='on'?'flat':o.roof==='off'?'off':o.roof;if(o.weather)s.env.weather=o.weather;if(o.floodLevel!==undefined)s.env.flood=o.floodLevel;if(o.riverWidth)s.river.width=o.riverWidth;if(o.timeOfDay)s.env.hour={day:12.5,sunset:17.75,night:22}[o.timeOfDay]||12.5;s.river.pts=(d.riverPoints||[]).map(p=>({x:+p.x,z:+p.z}))}
  if(!Array.isArray(d.rooms))throw Error('Invalid project file');
- let id=1;const nid=()=>id++;s.rooms=d.rooms.map(r=>{const c=typeof r.c==='number'?numHex(r.c):(typeof r.c==='string'&&/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#8fb0c9');return{id:nid(),name:String(r.name||'Room'),w:clamp(+(r.w??r.width)||3,1,40),d:clamp(+(r.d??r.depth)||3,1,40),c,x:+r.x||0,z:+r.z||0,level:lvl(r)}});
+ let id=1;const nid=()=>id++;s.rooms=d.rooms.map(r=>{const c=typeof r.c==='number'?numHex(r.c):(typeof r.c==='string'&&/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#8fb0c9');return{id:nid(),name:String(r.name||'Room'),w:clamp(+(r.w??r.width)||3,1,40),d:clamp(+(r.d??r.depth)||3,1,40),c,x:+r.x||0,z:+r.z||0,level:lvl(r),...roomExtras(r)}});
  s.objects=(d.objects||[]).filter(o=>CAT[o.type]).map(o=>{const c=CAT[o.type],q={id:nid(),type:o.type,level:c.out?0:lvl(o),x:+o.x||0,z:+o.z||0,rot:+(o.rot??o.rotation)||0,w:+o.w||c.w,d:+(o.d??o.depth)||c.d,h:+o.h||c.h,e:+(o.e??o.elevation)||c.e};if(isOpening(o.type))q.d=c.d;if(o.color)q.color=o.color;if(c.stair){if(o.cage)q.cage=true;if(o.landing)q.landing=true;if(o.toRoof&&c.stair==='ladder')q.toRoof=true}return q});
  s.floors=Array.isArray(d.floors)&&d.floors.length?d.floors.slice(0,MAX_FLOORS).map(f=>({h:Number.isFinite(Number(f&&f.h))&&Number(f.h)>0?clamp(Number(f.h),2.2,6):null,...(USES.includes(f&&f.use)?{use:f.use}:{})})):[{h:null}];
  if(!HOUSE_STYLES.includes(s.site.style))s.site.style='Bungalow';if(!STRUCTURES.includes(s.site.structure))s.site.structure=STRUCTURES[0];if(!CATEGORIES.includes(s.site.category))s.site.category='Office';if(!['House','Commercial','Mixed use'].includes(s.site.kind))s.site.kind='House';
@@ -1130,7 +1193,7 @@ function normalize(d){
  s.nextBpId=Math.max(s.nextBpId||1,...s.blueprints.map(b=>b.id+1));
  return s}
 let reviewTarget=null;// the submission this design was opened from, while its owner can still update it
-function loadState(d){reviewTarget=null;try{S=normalize(d);if(!openingCloud){cloud=null;storeCloud()}bpImages.clear();comparisonSuggestion=null;comparisonBlueprint=null;$('compareMode').value='off';sel=null;clampRooms();syncUI();rebuild();fitCamera(view==='top');fit2D();renderPanels();commit();return true}catch(e){toast('Could not load project: '+e.message);return false}}
+function loadState(d){reviewTarget=null;try{S=normalize(d);{const n=overlapPairs();if(n)setTimeout(()=>toast(n+' pair'+(n>1?'s':'')+' of rooms overlap in this design. Drag them apart: rooms can no longer be placed inside each other.'),600)}if(!openingCloud){cloud=null;storeCloud()}bpImages.clear();comparisonSuggestion=null;comparisonBlueprint=null;$('compareMode').value='off';sel=null;clampRooms();syncUI();rebuild();fitCamera(view==='top');fit2D();renderPanels();commit();return true}catch(e){toast('Could not load project: '+e.message);return false}}
 $('submitReviewBtn').onclick=()=>{$('reviewMenu').open=false;const f=$('reviewSubmissionForm');
  f.elements.kind.value=reviewTarget && S.site.kind===reviewTarget.initialPlanKind ? reviewTarget.kind : S.site.kind||'House';
  $('reviewName').value=S.name||'Untitled project';$('reviewSubmissionStatus').textContent='';

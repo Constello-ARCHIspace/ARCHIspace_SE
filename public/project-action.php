@@ -17,7 +17,7 @@ try{
     if(!in_array($action,['edit','withdraw'],true))throw new InvalidArgumentException('Unknown submission action.');
     $project=$service->project($actor,$id);
     if((int)$project['owner_id']!==$actor)throw new AccessDenied();
-    if(!ProjectSubmission::editableStatus($db,$project))throw new DomainException('Review has started. Open the plan in Studio to make a new submission.');
+    if(!ProjectSubmission::editableStatus($db,$project))throw new DomainException('An architect has started reviewing this, so it can no longer be changed. Send a new upload instead.');
     $version=$saving?integerInput($input,'version'):(int)$project['version'];
     $name=$project['name'];$kind=$project['kind'];$request=$project['owner_request'];
     if($saving){
@@ -25,7 +25,8 @@ try{
         $submission=new ProjectSubmission($db,getenv('ARCHISPACE_BLUEPRINT_DIR')?:dirname(__DIR__).'/storage/blueprints');
         if($action==='withdraw'){
             $submission->withdraw($actor,$id,$version);
-            $_SESSION['portal_notice']='Submission deleted.';
+            $uploads->purge((string)$project['public_id']);
+            $_SESSION['portal_notice']=Uploads::isUpload($project)?'Upload deleted.':'Submission deleted.';
             header('Location: profile.php#submissions',true,303);exit;
         }
         $name=textInput($input,'name');$kind=textInput($input,'kind');$request=textInput($input,'request');

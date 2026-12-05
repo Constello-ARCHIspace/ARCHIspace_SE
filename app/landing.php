@@ -299,6 +299,10 @@ declare(strict_types=1);
         <h2 id="begin-title" class="title big reveal"><span class="light">Start with</span> what you have.</h2>
         <p class="reveal">Free to start. Create an account, verify your email, and send your first blueprint today.</p>
         <div class="begin-actions reveal"><a class="lp-cta" href="auth.php?view=register">Create an account <span aria-hidden="true">▸</span></a><a class="lp-ghost" href="auth.php">Log in</a></div>
+        <div class="begin-check reveal">
+            <a class="lp-upload" href="check.php"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Upload blueprint</a>
+            <small>No account needed: a free first check of your drawing and lot against Project NOAH hazard maps.</small>
+        </div>
     </div>
     <footer class="lp-foot"><span>© <?= date('Y') ?> ARCHIspace · Concept planning</span><span>Concept plans support — and never replace — qualified architecture and engineering advice.</span></footer>
 </section>

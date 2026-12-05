@@ -13,7 +13,8 @@
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
-$user = requireUser(true); // owners pick their lot on the upload form map
+// Signed-in owners pick their lot on the upload form; visitors use the same map on the public blueprint check (check.php).
+$user = currentUser();
 session_write_close(); // tiles load in parallel; do not hold the session lock
 
 function tileFail(int $code, string $message): never
@@ -39,7 +40,7 @@ $png = null;
 
 if (!is_file($path) || time() - filemtime($path) >= $maxAge) {
     $limited = false;
-    try { $auth->limit('tiles:user:' . $user['id'], 3000, 3600); } catch (Throwable) { $limited = true; }
+    try { $user ? $auth->limit('tiles:user:' . $user['id'], 3000, 3600) : $auth->limit('tiles:' . visitorKey(), 600, 3600); } catch (Throwable) { $limited = true; }
     if ($limited) {
         if (!is_file($path)) tileFail(429, 'Too many map requests. Try again later.');
     } else {

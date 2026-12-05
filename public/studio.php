@@ -280,7 +280,7 @@ canvas#plan2d{display:none;cursor:default}
     </details>
     <details class="sect" name="studio-build"><summary>Furniture, fixtures and landscape</summary><div id="objPalette"></div>
       <p class="help" style="margin-top:10px">Doors and windows snap to the nearest wall and cut a real opening. Moving a room carries its furniture and openings with it.</p></details>
-    <details class="sect" name="studio-build"><summary>Design versions</summary><select id="versionList" aria-label="Design versions"></select><button id="restoreVersion">Restore as new version</button></details>
+    <details class="sect" name="studio-build"><summary>Design versions</summary><p class="help" id="versionHelp"></p><div class="ver-save"><input id="versionName" maxlength="60" placeholder="Version name" title="For example: Option A – open kitchen" aria-label="Version name"><button id="saveVersionBtn">Save version</button></div><div id="versionPick"><select id="versionList" aria-label="Saved versions"></select><div class="btnrow"><button id="restoreVersion">Restore</button><button id="deleteVersion" class="danger">Delete</button></div></div></details>
   </div>
 
   <div class="pane" data-pane="site">
@@ -574,7 +574,7 @@ const G=.25;
 
 /* ---------- history ---------- */
 let hist=[],hi=-1;
-function commit(){renderReadiness();queueMicrotask(()=>{if(typeof updateCloudBadge==='function')updateCloudBadge()});const j=JSON.stringify(S);if(hist[hi]===j)return;hist=hist.slice(0,hi+1);hist.push(j);if(hist.length>80)hist.shift();hi=hist.length-1;try{localStorage.setItem(projectStorageKey,JSON.stringify({application:'ARCHIspace',version:'3.0',state:S}))}catch(e){}updateUndo()}
+function commit(){pruneOpenWalls();renderReadiness();queueMicrotask(()=>{if(typeof updateCloudBadge==='function')updateCloudBadge()});const j=JSON.stringify(S);if(hist[hi]===j)return;hist=hist.slice(0,hi+1);hist.push(j);if(hist.length>80)hist.shift();hi=hist.length-1;try{localStorage.setItem(projectStorageKey,JSON.stringify({application:'ARCHIspace',version:'3.0',state:S}))}catch(e){}updateUndo()}
 function restore(j){S=JSON.parse(j);bpImages.clear();if(sel&&!getItem(sel))sel=null;syncUI();rebuild();renderPanels()}
 function undo(){if(hi>0){hi--;restore(hist[hi]);updateUndo()}}
 function redo(){if(hi<hist.length-1){hi++;restore(hist[hi]);updateUndo()}}
@@ -612,7 +612,9 @@ function roomBase(r){const L=lvl(r);return L?groundDatum()+stackH(L):roomPad(r)}
 function coverAbove(r){const L=lvl(r)+1,up=S.rooms.filter(o=>lvl(o)===L&&Math.abs(o.x-r.x)<(o.w+r.w)/2-.01&&Math.abs(o.z-r.z)<(o.d+r.d)/2-.01);if(!up.length)return 0;for(let i=0;i<5;i++)for(let j=0;j<5;j++){const x=r.x+(i/4-.5)*(r.w-.1),z=r.z+(j/4-.5)*(r.d-.1);if(!up.some(o=>inRoom(o,x,z,.01)))return 1}return 2}
 // Wall height of a room. With upper floors, every Floor 1 room reaches the same top line (the datum
 // plus Floor 1's height), so there is no gap under Floor 2 when Floor 1 rooms step with the terrain.
-function wallH(r){const L=lvl(r);let h=floorH(L);
+// Rooms sharing a roof all reach the group's highest wall top, so a room on lower ground gets taller walls instead of a gap.
+function wallH(r){if(!roofJoined(r))return ownWallH(r);return Math.max(...roomGroup(r).filter(o=>coverAbove(o)===0).map(o=>roomBase(o)+ownWallH(o)))-roomBase(r)}
+function ownWallH(r){const L=lvl(r);let h=floorH(L);
  // A room's own height applies only where nothing is built on top of it; built-over rooms keep the floor height.
  if(Number(r.h)>0&&coverAbove(r)===0)h=clamp(Number(r.h),2.2,8);
  return !L&&S.floors.length>1?h+Math.max(0,groundDatum()-roomPad(r)):h}
@@ -620,7 +622,8 @@ function wallH(r){const L=lvl(r);let h=floorH(L);
 const ROOF_STYLES=['off','flat','gable','hip','shed'],ROOF_NAMES={off:'Open (no roof)',flat:'Flat',gable:'Gable',hip:'Hip',shed:'Shed (single slope)'};
 function roomExtras(r){const o={};const h=Number(r.h);if(h>0)o.h=clamp(h,2.2,8);if(ROOF_STYLES.includes(r.roof))o.roof=r.roof;
  const rot=Number(r.roofRot);if([90,180,270].includes(rot))o.roofRot=rot;const pi=Number(r.roofPitch);if(pi>0)o.roofPitch=clamp(pi,8,50);
- const gr=Number(r.roofGroup);if(Number.isInteger(gr)&&gr>0)o.roofGroup=gr;return o}
+ const gr=Number(r.roofGroup);if(Number.isInteger(gr)&&gr>0)o.roofGroup=gr;
+ if(Array.isArray(r.openTo)){const ids=[...new Set(r.openTo.map(Number).filter(n=>Number.isInteger(n)&&n>0&&n!==r.id))].slice(0,40);if(ids.length)o.openTo=ids}return o}
 const roofStyleOf=r=>ROOF_STYLES.includes(r.roof)?r.roof:(ROOF_STYLES.includes(S.site.roof)?S.site.roof:'off');
 /* ---------- rooms never overlap ---------- */
 // Rooms on the same floor may share a wall but never occupy the same space (0.01 m tolerance).
@@ -716,9 +719,13 @@ function buildRoom(r){
  const fl=slabMesh(r,L?openingsBelow(r,L-1):[],shade(r.c,.78));fl.receiveShadow=true;fl.castShadow=true;g.add(fl);
  const wm=mat(S.site.wallColor,{r:.9});
  const sides=[{horiz:true,off:-r.d/2,L:r.w+T},{horiz:true,off:r.d/2,L:r.w+T},{horiz:false,off:-r.w/2,L:r.d-T},{horiz:false,off:r.w/2,L:r.d-T}];
- for(const sd of sides){const L=sd.L,sh=new THREE.Shape();sh.moveTo(-L/2,0);sh.lineTo(L/2,0);sh.lineTo(L/2,wh);sh.lineTo(-L/2,wh);sh.closePath();
-  let last=-L/2+.05;for(const op of openingsOnWall(r,sd)){const u0=clamp(op.u-op.w/2,-L/2+.1,L/2-.1),u1=clamp(op.u+op.w/2,-L/2+.1,L/2-.1),y0=clamp(op.e,.02,wh-.3),y1=Math.min(wh-.05,y0+op.h);if(u1-u0<.2||y1-y0<.2||u0<last+.05)continue;last=u1;const h=new THREE.Path();h.moveTo(u0,y0);h.lineTo(u1,y0);h.lineTo(u1,y1);h.lineTo(u0,y1);h.closePath();sh.holes.push(h)}
-  const geo=new THREE.ExtrudeGeometry(sh,{depth:T,bevelEnabled:false});geo.translate(0,0,-T/2);const m=new THREE.Mesh(geo,wm);m.castShadow=m.receiveShadow=true;m.position.set(sd.horiz?0:sd.off,FLOOR,sd.horiz?sd.off:0);m.rotation.y=sd.horiz?0:Math.PI/2;g.add(m)}
+ const open=sharedWalls(r).filter(w=>wallOpen(r,w.o));['top','bottom','left','right'].forEach((n,i)=>sides[i].name=n);
+ for(const sd of sides){const L=sd.L;let parts=[[-L/2,L/2]];
+  // Wall u runs along x for top/bottom and along -z for left/right (the wall is turned 90°).
+  for(const w of open.filter(w=>w.side===sd.name)){const c0=sd.horiz?w.lo-r.x:-(w.hi-r.z),c1=sd.horiz?w.hi-r.x:-(w.lo-r.z);parts=parts.flatMap(([a,b])=>[[a,Math.min(b,c0)],[Math.max(a,c1),b]]).filter(([a,b])=>b-a>.02)}
+  for(const[p0,p1]of parts){const sh=new THREE.Shape();sh.moveTo(p0,0);sh.lineTo(p1,0);sh.lineTo(p1,wh);sh.lineTo(p0,wh);sh.closePath();
+   let last=p0+.05;for(const op of openingsOnWall(r,sd)){if(op.u<p0||op.u>p1)continue;const u0=clamp(op.u-op.w/2,p0+.1,p1-.1),u1=clamp(op.u+op.w/2,p0+.1,p1-.1),y0=clamp(op.e,.02,wh-.3),y1=Math.min(wh-.05,y0+op.h);if(u1-u0<.2||y1-y0<.2||u0<last+.05)continue;last=u1;const h=new THREE.Path();h.moveTo(u0,y0);h.lineTo(u1,y0);h.lineTo(u1,y1);h.lineTo(u0,y1);h.closePath();sh.holes.push(h)}
+   const geo=new THREE.ExtrudeGeometry(sh,{depth:T,bevelEnabled:false});geo.translate(0,0,-T/2);const m=new THREE.Mesh(geo,wm);m.castShadow=m.receiveShadow=true;m.position.set(sd.horiz?0:sd.off,FLOOR,sd.horiz?sd.off:0);m.rotation.y=sd.horiz?0:Math.PI/2;g.add(m)}}
  if(covered===2){}
  // Partly built over: a flat slab (terrace) instead of a roof, flush with the floor above.
  else if(covered===1){const m=slabMesh(r,openingsBelow(r,L),shade(S.site.wallColor,.92),T);m.position.y+=FLOOR+wh;m.castShadow=m.receiveShadow=true;g.add(m)}
@@ -735,22 +742,71 @@ function roofMesh(style,w,d,r){if(!['flat','gable','hip','shed'].includes(style)
   geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(v),3));geo.computeVertexNormals();
   m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:S.site.roofColor,roughness:.8,side:THREE.DoubleSide}));if(!alongX)m.rotation.y=Math.PI/2}
  m.castShadow=m.receiveShadow=true;m.userData.isRoof=true;roofMeshes.push(m);return m}
-// Joined roofs: rooms with the same roofGroup on one floor, all open to the sky. One continuous roof when together they
-// fill their bounding rectangle; otherwise each keeps its own roof at the group's common height.
+// Joined roofs: rooms the architect ticked to share a roof (same roofGroup, same floor, open to the sky). A group that fills
+// a rectangle gets one roof of the chosen style; any other shape gets a roof that follows the rooms' outline, so wings meet
+// in hips and valleys and open space between rooms stays open.
 function roomGroup(r){const g=Number(r?.roofGroup);return g?S.rooms.filter(o=>Number(o.roofGroup)===g&&lvl(o)===lvl(r)):[r]}
-function roofJoined(r){const g=roomGroup(r).filter(o=>coverAbove(o)===0);if(g.length<2||!g.includes(r))return false;
+function roofJoined(r){const g=roomGroup(r).filter(o=>coverAbove(o)===0);return g.length>=2&&g.includes(r)}
+// True when the joined rooms leave part of their rectangle uncovered (an L-shape or a gap between rooms).
+function roofHasGaps(r){const g=roomGroup(r).filter(o=>coverAbove(o)===0);
  const x0=Math.min(...g.map(o=>o.x-o.w/2)),x1=Math.max(...g.map(o=>o.x+o.w/2)),z0=Math.min(...g.map(o=>o.z-o.d/2)),z1=Math.max(...g.map(o=>o.z+o.d/2));
- return g.reduce((a,o)=>a+o.w*o.d,0)>=(x1-x0)*(z1-z0)*.98}
+ return g.reduce((a,o)=>a+o.w*o.d,0)<(x1-x0)*(z1-z0)*.98}
 function buildJoinedRoofs(){const done=new Set();for(const r of S.rooms){if(done.has(r)||!roofJoined(r))continue;const g=roomGroup(r).filter(o=>coverAbove(o)===0);g.forEach(o=>done.add(o));
  const x0=Math.min(...g.map(o=>o.x-o.w/2)),x1=Math.max(...g.map(o=>o.x+o.w/2)),z0=Math.min(...g.map(o=>o.z-o.d/2)),z1=Math.max(...g.map(o=>o.z+o.d/2));
- const m=roofMesh(roofStyleOf(r),x1-x0+.5,z1-z0+.5,r);if(!m)continue;m.position.set((x0+x1)/2,Math.max(...g.map(o=>roomBase(o)+FLOOR+wallH(o))),(z0+z1)/2);world.add(m)}}
+ const top=Math.max(...g.map(o=>roomBase(o)+FLOOR+wallH(o)));
+ if(!roofHasGaps(r)){const m=roofMesh(roofStyleOf(r),x1-x0+.5,z1-z0+.5,r);if(m){m.position.set((x0+x1)/2,top,(z0+z1)/2);world.add(m)}continue}
+ const m=outlineRoofMesh(roofStyleOf(r),g.map(o=>({x0:o.x-o.w/2-.25,x1:o.x+o.w/2+.25,z0:o.z-o.d/2-.25,z1:o.z+o.d/2+.25})),r);if(m){m.position.y=top;world.add(m)}}}
+// A roof over the union of rectangles (world x/z, overhang included), base at y=0. Hip and gable slope up from every eave at
+// the chosen pitch: on a grid, height is the chessboard distance to the outline, which for right-angled outlines is exactly
+// a hip roof (ridges, hips and valleys all fall on grid lines or diagonals). Shed is one slope with closed high sides.
+function outlineRoofMesh(style,rects,r){if(!['flat','gable','hip','shed'].includes(style))return null;
+ if(style==='flat'){const grp=new THREE.Group();for(const q of rects){const b=new THREE.Mesh(new THREE.BoxGeometry(q.x1-q.x0,.2,q.z1-q.z0),mat(S.site.roofColor,{r:.8}));b.position.set((q.x0+q.x1)/2,.1,(q.z0+q.z1)/2);b.castShadow=b.receiveShadow=true;b.userData.isRoof=true;roofMeshes.push(b);grp.add(b)}return grp}
+ const X0=Math.min(...rects.map(q=>q.x0)),X1=Math.max(...rects.map(q=>q.x1)),Z0=Math.min(...rects.map(q=>q.z0)),Z1=Math.max(...rects.map(q=>q.z1));
+ let f=.125;while(Math.max(X1-X0,Z1-Z0)/f>240)f*=2;
+ const NX=Math.max(1,Math.round((X1-X0)/f)),NZ=Math.max(1,Math.round((Z1-Z0)/f)),W=NX+1;
+ const inside=new Uint8Array(NX*NZ);for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=X0+(i+.5)*f,z=Z0+(j+.5)*f;inside[j*NX+i]=rects.some(q=>x>q.x0&&x<q.x1&&z>q.z0&&z<q.z1)?1:0}
+ const cell=(i,j)=>i>=0&&j>=0&&i<NX&&j<NZ&&inside[j*NX+i]===1;
+ const d=new Float32Array(W*(NZ+1));for(let j=0;j<=NZ;j++)for(let i=0;i<=NX;i++)d[j*W+i]=cell(i-1,j-1)&&cell(i,j-1)&&cell(i-1,j)&&cell(i,j)?1e9:0;
+ const at=(i,j)=>i<0||j<0||i>NX||j>NZ?1e9:d[j*W+i];
+ for(let j=0;j<=NZ;j++)for(let i=0;i<=NX;i++){const k=j*W+i;d[k]=Math.min(d[k],at(i-1,j)+1,at(i,j-1)+1,at(i-1,j-1)+1,at(i+1,j-1)+1)}
+ for(let j=NZ;j>=0;j--)for(let i=NX;i>=0;i--){const k=j*W+i;d[k]=Math.min(d[k],at(i+1,j)+1,at(i,j+1)+1,at(i+1,j+1)+1,at(i-1,j+1)+1)}
+ const t=Math.tan((Number(r?.roofPitch)||27)*Math.PI/180),rot=(((Number(r?.roofRot)||0)%360)+360)%360;
+ // Shed: rises toward +z at 0°, +x at 90°, -z at 180°, -x at 270°; half the pitch rate, like the single-room shed.
+ const H=style==='shed'?(i,j)=>.5*t*f*(rot===90?i:rot===180?NZ-j:rot===270?NX-i:j):(i,j)=>t*f*d[j*W+i];
+ const v=[],P=(i,j,y)=>v.push(X0+i*f,y,Z0+j*f);
+ for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){if(!inside[j*NX+i])continue;
+  const a=[i,j],b=[i+1,j],c=[i+1,j+1],e=[i,j+1],ha=H(...a),hb=H(...b),hc=H(...c),he=H(...e);
+  // Split each cell along the diagonal a crease runs on: where the other two corners are level and these two are not.
+  const ac=Math.abs(hb-he)<1e-6&&Math.abs(ha-hc)>1e-6;
+  for(const [p1,p2,p3] of ac?[[a,c,b],[a,e,c]]:[[a,e,b],[b,e,c]])P(p1[0],p1[1],H(...p1)),P(p2[0],p2[1],H(...p2)),P(p3[0],p3[1],H(...p3));
+  if(style==='shed')for(const [n,q1,q2] of [[[i,j-1],a,b],[[i+1,j],b,c],[[i,j+1],c,e],[[i-1,j],e,a]]){if(cell(...n))continue;const h1=H(...q1),h2=H(...q2);if(h1<1e-6&&h2<1e-6)continue;
+   P(q1[0],q1[1],0);P(q2[0],q2[1],0);P(q2[0],q2[1],h2);P(q1[0],q1[1],0);P(q2[0],q2[1],h2);P(q1[0],q1[1],h1)}}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(v),3));geo.computeVertexNormals();
+ const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:S.site.roofColor,roughness:.8,side:THREE.DoubleSide}));m.castShadow=m.receiveShadow=true;m.userData.isRoof=true;roofMeshes.push(m);return m}
 // Rooms that touch this one along a wall (on the same floor, open to the sky) can share its roof.
+// Walls this room shares with other rooms on its floor: the neighbour, which side of this room, and the shared stretch
+// (lo..hi in world x for top/bottom, world z for left/right). Only the shared stretch can be opened up.
+function sharedWalls(r){const out=[];for(const o of S.rooms){if(o===r||lvl(o)!==lvl(r))continue;
+  if(Math.abs(Math.abs(o.x-r.x)-(o.w+r.w)/2)<.05){const lo=Math.max(o.z-o.d/2,r.z-r.d/2),hi=Math.min(o.z+o.d/2,r.z+r.d/2);if(hi-lo>.3)out.push({o,side:o.x>r.x?'right':'left',lo,hi})}
+  else if(Math.abs(Math.abs(o.z-r.z)-(o.d+r.d)/2)<.05){const lo=Math.max(o.x-o.w/2,r.x-r.w/2),hi=Math.min(o.x+o.w/2,r.x+r.w/2);if(hi-lo>.3)out.push({o,side:o.z>r.z?'bottom':'top',lo,hi})}}
+ return out}
+// A wall between two rooms is open only after the architect removes it; either room's list counts.
+const wallOpen=(a,b)=>(a.openTo||[]).includes(b.id)||(b.openTo||[]).includes(a.id);
+function setWallOpen(a,b,open){if(open){a.openTo=[...new Set([...(a.openTo||[]),b.id])]}else for(const[x,y]of[[a,b],[b,a]]){x.openTo=(x.openTo||[]).filter(id=>id!==y.id);if(!x.openTo.length)delete x.openTo}}
+// Drops openings between rooms that no longer share a wall (moved apart, resized, deleted), so a wall never vanishes on its own later.
+function pruneOpenWalls(){for(const r of S.rooms){if(!r.openTo)continue;const near=new Set(sharedWalls(r).map(w=>w.o.id));r.openTo=r.openTo.filter(id=>near.has(id));if(!r.openTo.length)delete r.openTo}}
 function touchingRooms(r){return S.rooms.filter(o=>o!==r&&lvl(o)===lvl(r)&&coverAbove(o)===0&&((Math.abs(Math.abs(o.x-r.x)-(o.w+r.w)/2)<.05&&Math.min(o.z+o.d/2,r.z+r.d/2)-Math.max(o.z-o.d/2,r.z-r.d/2)>.5)||(Math.abs(Math.abs(o.z-r.z)-(o.d+r.d)/2)<.05&&Math.min(o.x+o.w/2,r.x+r.w/2)-Math.max(o.x-o.w/2,r.x-r.w/2)>.5)))}
-function joinRoof(r){const near=touchingRooms(r);if(!near.length)return toast('Move a room so it shares a wall with '+r.name+', then join their roofs.');
- const id=Number(r.roofGroup)||Math.max(0,...S.rooms.map(o=>Number(o.roofGroup)||0))+1,group=[r,...near,...near.flatMap(o=>roomGroup(o))];
- const h=Math.max(...group.map(o=>Number(o.h)||floorH(lvl(o))));group.forEach(o=>{o.roofGroup=id;o.h=h;if(r.roof)o.roof=r.roof;else delete o.roof;if(r.roofRot)o.roofRot=r.roofRot;else delete o.roofRot;if(r.roofPitch)o.roofPitch=r.roofPitch;else delete o.roofPitch});
- toast('Roof joined: '+[...new Set(group)].map(o=>o.name).join(', ')+'. Their walls now share one height.')}
-function splitRoof(r){delete r.roofGroup;toast(r.name+' now has its own roof.')}
+// Rooms the architect can pick to share this room's roof: any other room on the same floor that is open to the sky.
+function roofCandidates(r){return S.rooms.filter(o=>o!==r&&lvl(o)===lvl(r)&&coverAbove(o)===0)}
+// Adds one chosen room (only that room, not its old roof group) to this room's roof, aligning wall heights and roof settings.
+function joinRoof(r,other){if(!other||!roofCandidates(r).includes(other))return toast('Choose a room on the same floor with nothing built above it.');
+ if(Number(other.roofGroup)&&other.roofGroup!==r.roofGroup)leaveRoof(other);
+ const id=Number(r.roofGroup)||Math.max(0,...S.rooms.map(o=>Number(o.roofGroup)||0))+1;r.roofGroup=id;other.roofGroup=id;const group=roomGroup(r);
+ const h=Math.max(...group.map(o=>Number(o.h)||floorH(lvl(o))));group.forEach(o=>{o.h=h;if(r.roof)o.roof=r.roof;else delete o.roof;if(r.roofRot)o.roofRot=r.roofRot;else delete o.roofRot;if(r.roofPitch)o.roofPitch=r.roofPitch;else delete o.roofPitch});
+ toast(other.name+' now shares a roof with '+r.name+'. Their walls share one height.')}
+// Takes one room out of its roof group; a group left with a single room goes back to a normal roof.
+function leaveRoof(r){const rest=roomGroup(r).filter(o=>o!==r);delete r.roofGroup;if(rest.length===1)delete rest[0].roofGroup}
+function splitRoof(r){leaveRoof(r);toast(r.name+' now has its own roof.')}
 function buildModel(o){
  const g=new THREE.Group(),{w,d,h}=o,c=o.color||CAT[o.type].c;
  const box=(bw,bh,bd,x,y,z,col,op)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(bw,bh,bd),mat(col,op));m.position.set(x,y+bh/2,z);m.castShadow=m.receiveShadow=true;g.add(m);return m};
@@ -889,7 +945,7 @@ function addObject(type){const c=CAT[type],ext=['outside','fireladder','ladder']
  S.objects.push(o);select({kind:'object',id:o.id});rebuild();commit();renderPanels();
  toast(ext?type+' added beside '+floorName(o.level)+' — drag it next to '+(c.stair==='outside'?'a door':'a window or door')+' on an outer wall':(c.stair==='inside'||c.stair==='fire')&&o.level>=S.floors.length-1?type+' added — add a floor above for it to reach':c.stair?type+' added — it rises to '+floorName(o.level+1)+'; place it inside a room on both floors':type+' added'+(c.out&&curFloor?' at ground level':''))}
 function removeSel(){if(!sel)return;if(sel.kind==='room')S.rooms=S.rooms.filter(r=>r.id!==sel.id);else S.objects=S.objects.filter(o=>o.id!==sel.id);sel=null;rebuild();commit();renderPanels()}
-function dupSel(){const it=getItem(sel);if(!it)return;if(sel.kind==='room'&&S.rooms.length>=MAX_ROOMS)return toast('A project can have up to '+MAX_ROOMS+' rooms');const n=JSON.parse(JSON.stringify(it));n.id=S.nextId++;if(sel.kind==='room'){delete n.roofGroup;const f=freeSpot(n.w,n.d,lvl(n));n.x=f.x;n.z=f.z;clampRoom(n);if(overlapRoom(n))return toast('No free space on this floor for a copy of '+it.name+'.');S.rooms.push(n)}else{n.x+=.75;n.z+=.75;S.objects.push(n)}select({kind:sel.kind,id:n.id});rebuild();commit();renderPanels()}
+function dupSel(){const it=getItem(sel);if(!it)return;if(sel.kind==='room'&&S.rooms.length>=MAX_ROOMS)return toast('A project can have up to '+MAX_ROOMS+' rooms');const n=JSON.parse(JSON.stringify(it));n.id=S.nextId++;if(sel.kind==='room'){delete n.roofGroup;delete n.openTo;const f=freeSpot(n.w,n.d,lvl(n));n.x=f.x;n.z=f.z;clampRoom(n);if(overlapRoom(n))return toast('No free space on this floor for a copy of '+it.name+'.');S.rooms.push(n)}else{n.x+=.75;n.z+=.75;S.objects.push(n)}select({kind:sel.kind,id:n.id});rebuild();commit();renderPanels()}
 function rotSel(){const it=getItem(sel);if(!it||sel.kind==='room'){if(it){[it.w,it.d]=[it.d,it.w];clampRoom(it);const o=overlapRoom(it);if(o){[it.w,it.d]=[it.d,it.w];clampRoom(it);return toast(overlapMsg(o))}rebuild();commit();renderPanels()}return}it.rot=(it.rot+90)%360;rebuild();commit();renderPanels()}
 function select(s){sel=s;const it=getItem(s);if(it&&lvl(it)!==curFloor){curFloor=lvl(it);renderFloorUI()}applySelection3D();renderInspector();renderOutliner();draw2D()}
 
@@ -941,6 +997,10 @@ function draw2D(){
  const bgGap='#0e151e',fRooms=S.rooms.filter(r=>lvl(r)===curFloor),fObjs=S.objects.filter(o=>lvl(o)===curFloor);
  if(curFloor>0){ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle='rgba(15,31,53,.75)';ctx.lineWidth=1.5;ctx.fillStyle='rgba(15,31,53,.08)';S.rooms.filter(r=>lvl(r)===curFloor-1).forEach(r=>{const x=pv.ox+(r.x-r.w/2)*s,y=pv.oy+(r.z-r.d/2)*s;ctx.fillRect(x,y,r.w*s,r.d*s);ctx.strokeRect(x,y,r.w*s,r.d*s)});ctx.restore()}
  fRooms.forEach(r=>{const x=pv.ox+(r.x-r.w/2)*s,y=pv.oy+(r.z-r.d/2)*s;ctx.fillStyle=r.c;ctx.fillRect(x,y,r.w*s,r.d*s);ctx.strokeStyle='#f3f6fa';ctx.lineWidth=Math.max(T*s,2.5);ctx.lineJoin='miter';ctx.strokeRect(x,y,r.w*s,r.d*s)});
+ {const wt=Math.max(T*s,2.5);for(const r of fRooms)for(const w of sharedWalls(r)){if(w.o.id<r.id||!wallOpen(r,w.o))continue;const a=w.lo+T/2,b=w.hi-T/2;if(b<=a)continue;
+  const hz=w.side==='top'||w.side==='bottom',e=hz?(w.side==='top'?r.z-r.d/2:r.z+r.d/2):(w.side==='left'?r.x-r.w/2:r.x+r.w/2),sgn=w.side==='top'||w.side==='left'?-1:1;
+  for(const[room,dir]of[[r,-sgn],[w.o,sgn]]){ctx.fillStyle=room.c;if(hz)ctx.fillRect(pv.ox+a*s,pv.oy+e*s+(dir<0?-wt/2-.5:0),(b-a)*s,wt/2+.5);else ctx.fillRect(pv.ox+e*s+(dir<0?-wt/2-.5:0),pv.oy+a*s,wt/2+.5,(b-a)*s)}
+  ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(243,246,250,.7)';ctx.lineWidth=1;ctx.beginPath();if(hz){ctx.moveTo(pv.ox+a*s,pv.oy+e*s);ctx.lineTo(pv.ox+b*s,pv.oy+e*s)}else{ctx.moveTo(pv.ox+e*s,pv.oy+a*s);ctx.lineTo(pv.ox+e*s,pv.oy+b*s)}ctx.stroke();ctx.restore()}}
  fRooms.forEach(r=>{const cx=pv.ox+r.x*s,cy=pv.oy+r.z*s;ctx.fillStyle='#0b1118';ctx.textAlign='center';ctx.font='700 '+clamp(s*.42,10,15)+'px Inter,system-ui,sans-serif';ctx.fillText(r.name,cx,cy-(s>9?-0:0)-Math.min(10,s*.3),Math.max(30,r.w*s-8));ctx.font='500 '+clamp(s*.32,9,12)+'px "JetBrains Mono",monospace';ctx.globalAlpha=.75;ctx.fillText((r.w*r.d).toFixed(1)+' m²',cx,cy+Math.min(10,s*.38)+2,Math.max(30,r.w*s-8));ctx.globalAlpha=1});
  const drawObj=o=>{ctx.save();ctx.translate(pv.ox+o.x*s,pv.oy+o.z*s);ctx.rotate(-(o.rot||0)*Math.PI/180);const w=o.w*s,d=Math.max(o.d*s,2);
   if(isOpening(o.type)){ctx.fillStyle=o.type==='Window'?'#1c2a3a':bgGap;ctx.fillRect(-w/2,-(T*s/2+1),w,T*s+2);sym(ctx,o.type,w,d,o.type==='Door'?'#c08850':'#7ed7ef',Math.max(1,s*.07))}else sym(ctx,o.type,w,d,o.color||CAT[o.type].c,Math.max(1,Math.min(1.8,s*.1)));ctx.restore()};
@@ -1145,27 +1205,40 @@ function renderInspector(){
   else{h+=`<div class="insp-grid"><label class="if"><span>Wall height (m)</span><input type="number" data-k="rh" value="${Number(it.h)>0?r1(it.h):''}" placeholder="${floorH(lvl(it)).toFixed(1)} (floor)" step="0.1" min="2.2" max="8"></label>`;
    h+=`<label class="if"><span>Roof style</span><select data-k="roof"><option value="">Project default (${ROOF_NAMES[ROOF_STYLES.includes(S.site.roof)?S.site.roof:'off']})</option>${ROOF_STYLES.map(k=>`<option value="${k}"${it.roof===k?' selected':''}>${ROOF_NAMES[k]}</option>`).join('')}</select></label>`;
    if(['gable','hip','shed'].includes(st))h+=`<label class="if full"><span>Roof pitch <output>${Math.round(Number(it.roofPitch)||27)}°</output></span><input type="range" data-k="roofPitch" min="8" max="50" step="1" value="${Math.round(Number(it.roofPitch)||27)}"></label>`;
-   h+=`</div><div class="btnrow">${['gable','hip','shed'].includes(st)?`<button data-act="roofturn">↻ Turn roof</button>`:''}${grp.length?`<button data-act="roofsplit">Separate roof</button>`:`<button data-act="roofjoin">⊞ Join roof with neighbours</button>`}</div>`;
-   if(grp.length)h+=`<p class="help">Roof shared with ${grp.map(o=>esc(o.name)).join(', ')}${roofJoined(it)?' as one continuous roof.':'. They do not form a rectangle together, so each keeps its own roof at the same height.'} Changes to height or roof apply to all of them.</p>`}
+   h+=`</div><div class="btnrow">${['gable','hip','shed'].includes(st)?`<button data-act="roofturn">↻ Turn roof</button>`:''}${grp.length?`<button data-act="roofsplit">Separate roof</button>`:''}</div>`;
+   {const cand=roofCandidates(it);h+=cand.length?`<fieldset class="roof-join"><legend>Share roof with</legend>${cand.map(o=>`<label><input type="checkbox" data-share="${o.id}"${grp.includes(o)?' checked':''}> ${esc(o.name)}${Number(o.roofGroup)&&!grp.includes(o)?' <small>(moves from its current shared roof)</small>':''}</label>`).join('')}</fieldset>`:`<p class="help">No other room on this floor is open to the sky, so there is nothing to share a roof with.</p>`}
+   if(grp.length)h+=`<p class="help">Roof shared with ${grp.map(o=>esc(o.name)).join(', ')}${roofHasGaps(it)?' as one roof that follows the rooms\' outline'+(st==='gable'?' with sloped ends where the wings meet (a gable needs the rooms to make a rectangle).':'.')+' Rooms that do not touch get matching roofs.':' as one continuous roof.'} Changes to height or roof apply to all of them.</p>`}
+  h+='</div>';
+  const sw=sharedWalls(it),SN={top:'Top',bottom:'Bottom',left:'Left',right:'Right'};
+  h+=`<div class="insp-sub"><b>Walls</b>`;
+  if(!sw.length)h+=`<p class="help">This room has no wall shared with another room. Walls can be removed only between rooms that touch.</p>`;
+  else{h+=`<p class="help">Remove a wall to open this room into its neighbour. Only the stretch the two rooms share is removed; all other walls stay.</p><ul class="wall-list">`;
+   for(const w of sw.sort((a,b)=>['top','right','bottom','left'].indexOf(a.side)-['top','right','bottom','left'].indexOf(b.side))){const op=wallOpen(it,w.o);
+    h+=`<li><span>${SN[w.side]} wall · ${esc(w.o.name)}<small>${(w.hi-w.lo).toFixed(2)} m shared${op?' · removed':''}</small></span><button data-wall="${w.o.id}"${op?' class="on"':''}>${op?'Restore wall':'Remove wall'}</button></li>`}
+   h+='</ul>'}
   h+='</div>'}
  h+=`<div class="btnrow"><button data-act="rot">⟳ ${room?'Swap W/D':'Rotate 90°'}</button><button data-act="dup">⧉ Duplicate</button><button data-act="del" class="danger">🗑 Delete</button></div>`;el.innerHTML=h}
-$('inspector').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const it=getItem(sel);if(!it)return;const room=sel.kind==='room';let v=e.target.value;
+$('inspector').addEventListener('change',e=>{if(e.target.dataset.share){const it=getItem(sel),o=S.rooms.find(r=>r.id===Number(e.target.dataset.share));if(!it||!o)return;
+  if(e.target.checked)joinRoof(it,o);else{leaveRoof(o);toast(o.name+' no longer shares a roof with '+it.name+'.')}rebuild();commit();renderPanels();return}
+ const k=e.target.dataset.k;if(!k)return;const it=getItem(sel);if(!it)return;const room=sel.kind==='room';let v=e.target.value;
  if(k==='cage'||k==='landing')it[k]=e.target.checked;
  else if(k==='level'&&v==='roof'){it.level=S.floors.length-1;it.toRoof=true;curFloor=it.level;toast(it.type+' now reaches the roof')}
  else if(k==='level'){if(!room)delete it.toRoof;const L=clamp(Math.round(Number(v))||0,0,S.floors.length-1);if(room){const o=overlapRoom(it,it.x,it.z,it.w,it.d,L);if(o){toast(overlapMsg(o)+' Move it to a free spot first.');renderPanels();return}delete it.roofGroup}if(room)objectsInRoom(it).forEach(o=>o.level=L);it.level=L;curFloor=L;toast((room?it.name:it.type)+' moved to '+floorName(L))}
  else if(k==='name')it.name=String(v).slice(0,40)||'Room';else if(k==='c'||k==='color')it[k]=v;
  else if(k==='roof'){roomGroup(it).forEach(m=>{if(v)m.roof=v;else delete m.roof})}
- else if(k==='rh'&&v===''){delete it.h}
+ else if(k==='rh'&&v===''){roomGroup(it).forEach(m=>delete m.h)}
  else{v=Number(v);if(!Number.isFinite(v))return;
   if(k==='x'||k==='z'){if(room)moveRoomTo(it,k==='x'?v:it.x,k==='z'?v:it.z,true);else it[k]=v}else if(k==='rot')it.rot=((v%360)+360)%360;else if(k==='w'||k==='d'){const old=[it.w,it.d,it.x,it.z];it[k]=clamp(v,room?1:.05,40);if(room){clampRoom(it);const o=overlapRoom(it);if(o){[it.w,it.d,it.x,it.z]=old;toast(overlapMsg(o))}}}
   else if(k==='rh'){if(v>0){it.h=clamp(v,2.2,8);roomGroup(it).forEach(m=>m.h=it.h)}else delete it.h}
   else if(k==='roofPitch'){roomGroup(it).forEach(m=>m.roofPitch=clamp(v,8,50))}else if(k==='h')it.h=clamp(v,.01,10);else if(k==='e')it.e=clamp(v,0,6)}
  rebuild();commit();renderPanels()});
-$('inspector').addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(a==='rot')rotSel();else if(a==='dup')dupSel();else if(a==='del')removeSel();
- else if(['roofturn','roofjoin','roofsplit'].includes(a)){const it=getItem(sel);if(!it)return;
+$('inspector').addEventListener('click',e=>{const wb=e.target.closest('[data-wall]');if(wb){const it=getItem(sel),o=S.rooms.find(r=>r.id===Number(wb.dataset.wall));if(!it||!o)return;const op=!wallOpen(it,o);setWallOpen(it,o,op);
+  toast(op?'Wall between '+it.name+' and '+o.name+' removed.':'Wall between '+it.name+' and '+o.name+' restored.');rebuild();commit();renderPanels();return}
+ const a=e.target.closest('[data-act]')?.dataset.act;if(a==='rot')rotSel();else if(a==='dup')dupSel();else if(a==='del')removeSel();
+ else if(['roofturn','roofsplit'].includes(a)){const it=getItem(sel);if(!it)return;
   // Gable and hip ridges turn between the two axes; a shed's high side goes round all four sides.
   if(a==='roofturn'){const mod=roofStyleOf(it)==='shed'?360:180,n=((Number(it.roofRot)||0)+90)%mod;roomGroup(it).forEach(m=>{if(n)m.roofRot=n;else delete m.roofRot})}
-  else if(a==='roofjoin')joinRoof(it);else splitRoof(it);
+  else splitRoof(it);
   rebuild();commit();renderPanels()}});
 $('inspector').addEventListener('input',e=>{if(e.target.dataset.k==='roofPitch'){const o=e.target.closest('label')?.querySelector('output');if(o)o.textContent=e.target.value+'°'}});
 function renderOutliner(){const el=$('outliner');el.innerHTML='';if(!S.rooms.length&&!S.objects.length){el.innerHTML='<div class="empty">Add a room to begin.</div>';return}
@@ -1818,9 +1891,18 @@ function applyLotBlueprint(bp){
 function lineMaterial(color,opacity=1){const key='line-'+color+opacity;if(!matCache.has(key))matCache.set(key,new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity}));return matCache.get(key)}
 function buildLotBoundary3D(){if(!S.site.boundary?.length)return;const pts=S.site.boundary.concat(S.site.boundary[0]).map(p=>new THREE.Vector3(p.x,terrainH(p.x,p.z)+.15,p.z));const g=new THREE.BufferGeometry().setFromPoints(pts);world.add(new THREE.Line(g,lineMaterial('#ffdf78')))}
 function drawLotBoundary(ctx,s){if(!S.site.boundary?.length)return;ctx.save();ctx.strokeStyle='#ffdf78';ctx.lineWidth=3;ctx.beginPath();S.site.boundary.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](pv.ox+p.x*s,pv.oy+p.z*s));ctx.closePath();ctx.stroke();ctx.restore()}
-function saveVersion(name){S.versions??=[];S.versions.push({name:name+' · '+new Date().toLocaleString(),rooms:structuredClone(S.rooms),objects:structuredClone(S.objects),roof:S.site.roof,floors:structuredClone(S.floors)});}
-function renderVersions(){const e=$('versionList');e.replaceChildren();(S.versions||[]).forEach((v,i)=>e.add(new Option(v.name,i)));$('restoreVersion').disabled=!e.options.length;}
-$('restoreVersion').onclick=()=>{const v=S.versions?.[Number($('versionList').value)];if(!v)return;saveVersion('Before restore');S.rooms=structuredClone(v.rooms);S.objects=structuredClone(v.objects);S.site.roof=v.roof;if(v.floors)S.floors=structuredClone(v.floors);S.nextId=Math.max(1,...S.rooms.concat(S.objects).map(o=>o.id+1));saveVersion('Restored '+v.name);sel=null;syncUI();rebuild();renderPanels();commit()};
+// Design versions: named snapshots of the layout (rooms and their walls and roofs, furniture, floors, project roof) kept
+// inside this design, so an architect can try alternatives and switch between them. The oldest go past MAX_VERSIONS.
+const MAX_VERSIONS=30;
+function saveVersion(name){S.versions??=[];S.versions.push({name:name+' · '+new Date().toLocaleString(),rooms:structuredClone(S.rooms),objects:structuredClone(S.objects),roof:S.site.roof,floors:structuredClone(S.floors)});if(S.versions.length>MAX_VERSIONS)S.versions.splice(0,S.versions.length-MAX_VERSIONS)}
+function renderVersions(){const e=$('versionList'),prev=e.value,n=(S.versions||[]).length;e.replaceChildren();(S.versions||[]).forEach((v,i)=>e.add(new Option(v.name,i)));
+ e.value=prev!==''&&Number(prev)<n?prev:String(n-1);$('versionPick').hidden=!n;
+ $('versionHelp').textContent=n?n+' saved version'+(n>1?'s':'')+'. Restoring saves your current layout first, so you can switch back.':'Save the current layout to try alternatives. A version keeps the rooms, walls, roofs, furniture and floors; you can restore it at any time.'}
+function saveNamedVersion(){const i=$('versionName'),name=i.value.trim().slice(0,60)||'Version '+((S.versions||[]).length+1);saveVersion(name);i.value='';$('versionList').value='';renderVersions();commit();toast('Saved version “'+name+'”.')}
+$('saveVersionBtn').onclick=saveNamedVersion;
+$('versionName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveNamedVersion()}});
+$('restoreVersion').onclick=()=>{const v=S.versions?.[Number($('versionList').value)];if(!v)return;saveVersion('Before restore');S.rooms=structuredClone(v.rooms);S.objects=structuredClone(v.objects);S.site.roof=v.roof;if(v.floors)S.floors=structuredClone(v.floors);S.nextId=Math.max(1,...S.rooms.concat(S.objects).map(o=>o.id+1));sel=null;syncUI();rebuild();renderPanels();commit();toast('Restored “'+v.name.split(' · ')[0]+'”. Your previous layout is saved as “Before restore”.')};
+$('deleteVersion').onclick=()=>{const k=Number($('versionList').value),v=S.versions?.[k];if(!v)return;S.versions.splice(k,1);$('versionList').value='';renderVersions();commit();toast('Deleted “'+v.name.split(' · ')[0]+'”. Undo brings it back.')};
 function drawGhostPlan(ctx,s){if($('compareMode').value!=='ghost'||!comparisonSuggestion||(comparisonSuggestion.level||0)!==curFloor)return;ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle='#60ffd2';ctx.lineWidth=3;for(const r of comparisonSuggestion.rooms)ctx.strokeRect(pv.ox+(r.x-r.w/2)*s,pv.oy+(r.z-r.d/2)*s,r.w*s,r.d*s);ctx.restore()}
 function buildComparison(){
  const mode=$('compareMode').value;$('comparePanel').style.display=mode==='split'&&comparisonSuggestion?'block':'none';

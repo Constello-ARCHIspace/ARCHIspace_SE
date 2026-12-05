@@ -1,22 +1,22 @@
 :root {
-    /* Dark green ARCHIspace palette (re-skin of the navy theme; token names kept so every page follows). */
+    /* Night-navy ARCHIspace palette, shared with the landing page (token names kept so every page follows). */
     color-scheme: dark;
-    --navy: #121513;
-    --navy-hover: #1a1f1c;
-    --on-navy: #a9b3ac;
-    --surface: #121513;
-    --workspace: #0b0d0c;
-    --surface-soft: #151917;
-    --text-primary: #e6ebe7;
-    --text-secondary: #a9b3ac;
-    --text-muted: #8d978f;
-    --divider: #262d29;
-    --control-border: #323a36;
+    --navy: #10132a;
+    --navy-hover: #1c2142;
+    --on-navy: #c9cfdb;
+    --surface: #12152c;
+    --workspace: #0b0d1f;
+    --surface-soft: #161a35;
+    --text-primary: #f1efe8;
+    --text-secondary: #c9cfdb;
+    --text-muted: #9aa3b8;
+    --divider: #262b4a;
+    --control-border: #353c62;
     --action: #5fb985;
     --action-hover: #7fd3a1;
-    --action-soft: #17251d;
+    --action-soft: #15283a;
     --on-action: #06110b;
     --focus: #5fb985;
     --focus-on-navy: #7fd3a1;
-    --gold: #e0b45a;
+    --gold: #f3c574;
 }

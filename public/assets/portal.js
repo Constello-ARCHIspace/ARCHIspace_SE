@@ -20,3 +20,5 @@ function drawPlan(canvas){
   ctx.textAlign='left';ctx.font='9px "IBM Plex Mono",monospace';ctx.fillStyle='#58697e';ctx.fillText('ROOM FOOTPRINTS / METRIC / CONCEPT ONLY',14,h-12);
 }
 document.querySelectorAll('.review-plan').forEach(canvas=>{drawPlan(canvas);if('ResizeObserver' in window)new ResizeObserver(()=>drawPlan(canvas)).observe(canvas)});
+// Print buttons (the admin report).
+document.querySelectorAll('[data-print]').forEach(button=>button.addEventListener('click',()=>print()));

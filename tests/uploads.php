@@ -43,6 +43,14 @@ check(count($thread)===2 && $thread[0]['author_role']==='user' && $thread[1]['au
 denies(fn()=>$up->comment($other,$id,'Hello'),AccessDenied::class,'outsider cannot comment');
 denies(fn()=>$up->comment($owner,$id,'   '),InvalidArgumentException::class,'empty comment rejected');
 denies(fn()=>$up->file($owner,$id,'../../config'),AccessDenied::class,'path tricks in file id rejected');
+// Overall report: admin only, counts add up, 12 months, rows only when exporting.
+$rep=$s->report($admin);
+check($rep['projects']===1 && $rep['uploads']===1 && $rep['files']===3 && $rep['comments']===2,'report totals match the data');
+check(count($rep['months'])===12 && array_sum($rep['months'])===1 && array_key_last($rep['months'])===gmdate('Y-m'),'report covers the last 12 months ending this month');
+check(($rep['status']['unassigned']??0)===1 && !isset($rep['rows']),'status breakdown present; no per-project rows unless exporting');
+check(count($s->report($admin,true)['rows'])===1,'export includes one row per project');
+denies(fn()=>$s->report($sub),AccessDenied::class,'sub-admin cannot open the overall report');
+denies(fn()=>$s->report($owner),AccessDenied::class,'owner cannot open the overall report');
 // Delete removes rows (cascade) and files on disk.
 $public=$project['public_id'];$db->prepare('DELETE FROM projects WHERE id=?')->execute([$id]);$up->purge($public);
 check((int)$db->query('SELECT count(*) FROM project_files')->fetchColumn()===0 && (int)$db->query('SELECT count(*) FROM project_comments')->fetchColumn()===0 && !is_dir($root.'/'.$public),'deleting an upload removes its files and comments');

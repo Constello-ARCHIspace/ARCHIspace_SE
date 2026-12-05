@@ -26,7 +26,7 @@ Do not put secrets in the browser, JavaScript, Git or the chat. The package inte
 
 ## Included behavior
 
-- Registration validates names, email and matching passwords. Passwords use PHP password_hash/verify/rehash; minimum 15 characters and maximum 72 bytes to avoid bcrypt truncation.
+- Registration validates names, email and matching passwords. Passwords use PHP password_hash/verify/rehash; minimum 10 characters with a capital letter, a number and a symbol, and maximum 72 bytes to avoid bcrypt truncation.
 - Email identities are case-insensitive; plus tags and dots are preserved. Unique constraints protect concurrent duplicate registration. Existing registrations never change the stored password.
 - Verification emails a 6-digit code that the user types on the verify page (email + code, CSRF-protected POST). Codes are stored as SHA-256 of user id and code, expire after 15 minutes, are single-use, and each new code invalidates the previous one. Five attempts per email per 15 minutes keep guessing impractical. Verification does not automatically sign the visitor in.
 - Password reset uses a 256-bit emailed link token with SHA-256 storage, a one-hour expiry and single-use redemption; opening the link never consumes it.

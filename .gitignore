@@ -6,6 +6,7 @@
 !/.env.example
 
 # Runtime database, uploaded blueprints, and locally prepared datasets
+/storage/
 
 
 # Installed dependencies and Python bytecode

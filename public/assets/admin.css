@@ -13,7 +13,7 @@
     padding: 22px 14px 16px;
     background: var(--navy); color: var(--on-navy);
 }
-.admin-brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #fff; }
+.admin-brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #f2f5f3; }
 .admin-brand:hover { text-decoration: none; }
 .admin-brand img { filter: brightness(0) invert(1); }
 .admin-brand b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.5px; line-height: 1.1; }
@@ -29,9 +29,9 @@
     transition: background .15s ease, color .15s ease;
 }
 .admin-nav a .a-icon { color: #7f93ac; transition: color .15s ease; }
-.admin-nav a:hover { background: rgba(255, 255, 255, .05); color: #fff; text-decoration: none; }
+.admin-nav a:hover { background: rgba(255, 255, 255, .05); color: #f2f5f3; text-decoration: none; }
 .admin-nav a:hover .a-icon { color: var(--on-navy); }
-.admin-nav a[aria-current="page"] { background: rgba(94, 226, 210, .1); color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--focus-on-navy); }
+.admin-nav a[aria-current="page"] { background: rgba(94, 226, 210, .1); color: #f2f5f3; font-weight: 600; box-shadow: inset 3px 0 0 var(--focus-on-navy); }
 .admin-nav a[aria-current="page"] .a-icon { color: var(--focus-on-navy); }
 .admin-count {
     margin-left: auto; min-width: 20px; height: 19px; padding: 0 6px;
@@ -47,11 +47,11 @@
 }
 .admin-side-foot .avatar { color: var(--navy); background: var(--gold); border: 0; font-weight: 600; flex: none; }
 .admin-who { min-width: 0; line-height: 1.25; }
-.admin-who b { display: block; color: #fff; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-who b { display: block; color: #f2f5f3; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-who small { color: var(--gold); font-size: 10px; letter-spacing: .6px; }
 .admin-side-foot form { margin: 0 0 0 auto; }
 .admin-side-foot button { min-height: 34px; width: 34px; padding: 0; border: 0; background: transparent; color: var(--on-navy); }
-.admin-side-foot button:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.admin-side-foot button:hover { background: rgba(255, 255, 255, .06); color: #f2f5f3; }
 
 /* ---------- content ---------- */
 .admin-main { min-width: 0; display: flex; flex-direction: column; }
@@ -68,7 +68,7 @@
 .metric-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; background: var(--action-soft); color: var(--action); }
 .metric-icon .a-icon { width: 16px; height: 16px; }
 .metric small b { color: var(--text-primary); font-weight: 600; }
-.metric small b.metric-new { color: #856c30; }
+.metric small b.metric-new { color: #dcca9e; }
 .metric strong { margin-top: 12px; font-size: 28px; font-weight: 600; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
 
 /* creation-date filter */
@@ -94,11 +94,11 @@
 .queue-panel > .pagination { margin: 0; padding: 12px 20px 16px; border-top: 1px solid var(--divider); }
 
 /* tables: quiet header, row hover, figures in columns */
-.admin-console th { padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--divider); color: var(--text-muted); font-size: 11.5px; font-weight: 500; }
+.admin-console th { padding: 10px 16px; background: #121212; border-bottom: 1px solid var(--divider); color: var(--text-muted); font-size: 11.5px; font-weight: 500; }
 .admin-console td { padding: 12px 16px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .admin-console td strong { color: var(--text-primary); font-weight: 600; }
 .admin-console tbody tr { transition: background .15s ease; }
-.admin-console tbody tr:hover { background: #f9fbfc; }
+.admin-console tbody tr:hover { background: #101416; }
 .admin-console tbody tr.selected { background: var(--action-soft); box-shadow: inset 3px 0 0 var(--action); }
 .admin-console tbody tr:last-child td { border-bottom: 0; }
 .admin-console .badge { font-size: 11px; border-radius: 5px; }

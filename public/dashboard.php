@@ -69,7 +69,7 @@ $events=array_slice($events,0,4);
 
 ?>
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= $showReports ? 'Reports and feedback' : 'Dashboard' ?> | Archispace</title><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/theme.css"><link rel="stylesheet" href="assets/portal.css"><link rel="stylesheet" href="assets/dashboard.css"><script src="assets/portal.js" defer></script><script src="assets/dashboard.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= $showReports ? 'Reports and feedback' : 'Dashboard' ?> | Archispace</title><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/theme.css"><link rel="stylesheet" href="assets/portal.css"><link rel="stylesheet" href="assets/dashboard.css"><script src="assets/portal.js" defer></script><script src="assets/tilt.js" defer></script><script src="assets/dashboard.js" defer></script></head>
 <body class="dashboard">
 <header class="portal-nav">
     <a class="brand" href="dashboard.php"><span class="brand-mark"><?= icon('imgArchispaceMark','admin') ?></span>archispace</a>
@@ -90,7 +90,7 @@ $events=array_slice($events,0,4);
     <?php if(!$showReports): ?>
     <section class="dash-intro <?= $latest ? 'has-submission' : '' ?>" aria-labelledby="intro-heading">
         <div class="dash-intro-copy">
-            <h1 id="intro-heading">Your design workspace</h1>
+            <h1 id="intro-heading"><span class="h-light">Your design</span><em>workspace.</em></h1>
             <p>Start a new project, reopen a saved design or check the feedback on your latest submission.</p>
             <div class="dash-actions">
                 <a class="button primary" href="studio.php?tool=new"><?= dashIcon('plus') ?>Create new project</a>

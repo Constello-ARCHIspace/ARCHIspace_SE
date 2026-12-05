@@ -1,22 +1,22 @@
-/* Shared by the account, workspace, review and studio screens. */
 :root {
-  color-scheme: light;
-  --navy: #0b1a2e;
-  --navy-hover: #173052;
-  --on-navy: #c9d5e4;
-  --surface: #fff;
-  --workspace: #eef2f6;
-  --surface-soft: #f7f9fb;
-  --text-primary: #0f1f35;
-  --text-secondary: #46566c;
-  --text-muted: #58697e;
-  --divider: #e2e7ee;
-  --control-border: #bdc9d6;
-  --action: #0b766e;
-  --action-hover: #095f59;
-  --action-soft: #e8f6f4;
-  --focus: #0c8278;
-  --focus-on-navy: #5ee2d2;
-  --gold: #e0b45a;
+    /* Dark green ARCHIspace palette (re-skin of the navy theme; token names kept so every page follows). */
+    color-scheme: dark;
+    --navy: #121513;
+    --navy-hover: #1a1f1c;
+    --on-navy: #a9b3ac;
+    --surface: #121513;
+    --workspace: #0b0d0c;
+    --surface-soft: #151917;
+    --text-primary: #e6ebe7;
+    --text-secondary: #a9b3ac;
+    --text-muted: #8d978f;
+    --divider: #262d29;
+    --control-border: #323a36;
+    --action: #5fb985;
+    --action-hover: #7fd3a1;
+    --action-soft: #17251d;
+    --on-action: #06110b;
+    --focus: #5fb985;
+    --focus-on-navy: #7fd3a1;
+    --gold: #e0b45a;
 }
-::selection { background: #bde9e3; color: var(--navy); }

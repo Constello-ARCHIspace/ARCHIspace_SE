@@ -42,7 +42,7 @@ $nav=fn(string $name): string=>'href="admin.php'.($name==='overview'?'':'?view='
 $initials=mb_strtoupper(mb_substr((string)$user['name'],0,2));
 ?>
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= esc($crumb) ?> · Admin dashboard | Archispace</title><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/theme.css"><link rel="stylesheet" href="assets/portal.css"><link rel="stylesheet" href="assets/admin.css"><script src="assets/portal.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= esc($crumb) ?> · Admin dashboard | Archispace</title><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/theme.css"><link rel="stylesheet" href="assets/portal.css"><link rel="stylesheet" href="assets/admin.css"><script src="assets/portal.js" defer></script><script src="assets/tilt.js" defer></script></head>
 <body class="admin-console">
 <div class="admin-app">
 <aside class="admin-side" aria-label="Admin navigation">

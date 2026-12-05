@@ -482,6 +482,7 @@ canvas#plan2d{display:none;cursor:default}
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
+const spinEl=()=>Object.assign(document.createElement('span'),{className:'spin',ariaHidden:'true'});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const sm=t=>t*t*(3-2*t);
@@ -1197,7 +1198,7 @@ async function renderDesigns(){
  designsStatus(`${data.designs.length} of ${data.limit} designs`)}
 async function toggleVersions(d,row,btn){
  const box=row.querySelector('.design-versions');if(!box.hidden){box.hidden=true;btn.setAttribute('aria-expanded','false');return}
- box.hidden=false;btn.setAttribute('aria-expanded','true');box.textContent='Loading versions…';
+ box.hidden=false;btn.setAttribute('aria-expanded','true');box.textContent='Loading versions…';box.prepend(spinEl());
  try{const {versions}=await designsApi({id:d.id,versions:1});box.replaceChildren();
   for(const v of versions){const line=document.createElement('div');line.className='version-row';
    line.innerHTML=`<span>Version ${v.version}${v.version===d.version?' (latest)':''} · ${esc(when(v.saved_at))}</span><button type="button">Open this version</button>`;
@@ -1933,7 +1934,7 @@ function lmInit(){const box=$('lotMap');const la=Number($('siteLat').value),lo=N
 let lmSearching=false;
 $('lmSearch').onsubmit=async e=>{e.preventDefault();const q=$('lmQuery').value.trim(),box=$('lmResultsBox'),list=$('lmResults');
  if(q.length<3){lmStatus('Type at least 3 characters, for example a street, barangay or landmark.',true);return}
- if(lmSearching)return;lmSearching=true;$('lmSearchBtn').disabled=true;lmStatus('Searching…');
+ if(lmSearching)return;lmSearching=true;$('lmSearchBtn').disabled=true;lmStatus('Searching…');$('locStatus').prepend(spinEl());
  try{const c=LM.pin||lmUnproj(LM.cx,LM.cy,LM.z),r=await fetch('geocode.php?q='+encodeURIComponent(q)+'&near='+c[0].toFixed(4)+','+c[1].toFixed(4)),d=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(d.error||'Address search failed.');
   list.replaceChildren();
@@ -2025,7 +2026,7 @@ async function gmOverlayLoad(){const k=hazardOverlayKind(),note=$('hzOverlayNote
  const label=k==='flood'?'Flood · '+$('hazardPeriod').value+'-yr':k==='surge'?'Storm surge · '+$('surgeScenario').value:'Landslide';
  const key=GM.key+'|'+k+'|'+$('hazardPeriod').value+'|'+$('surgeScenario').value;
  if(HZO.key===key){if(HZO.painted!==key)gmOverlayPaint();note.textContent=hzNoteText(label);return}
- const req=++HZO.req;note.textContent='Loading '+label+' areas\u2026';
+ const req=++HZO.req;note.textContent='Loading '+label+' areas\u2026';note.prepend(spinEl());
  try{const res=await fetch('hazard.php?cells=1&layer='+k+'&lat='+LM.pin[0]+'&lng='+LM.pin[1]+'&period='+$('hazardPeriod').value+'&surge='+$('surgeScenario').value);const d=await res.json().catch(()=>({}));
   if(req!==HZO.req)return;if(!res.ok)throw Error(d.error||'lookup failed');
   HZO.key=key;HZO.data=d;

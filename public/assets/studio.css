@@ -147,3 +147,8 @@ body.touring{overflow:hidden}
 .studio-actions .menu-list { background: #0f1120; color: var(--text-primary); }
 .cloud-state:not(.ok, .dirty, .off) { color: var(--on-navy); border-color: #252a4e; }
 .spin{display:inline-block;width:1.4em;font-family:'IBM Plex Mono',monospace;color:var(--action)}.spin::before{content:'\280b';animation:spin-braille .8s steps(1) infinite}@keyframes spin-braille{0%{content:'\280b'}10%{content:'\2819'}20%{content:'\2839'}30%{content:'\2838'}40%{content:'\283c'}50%{content:'\2834'}60%{content:'\2826'}70%{content:'\2827'}80%{content:'\2807'}90%{content:'\280f'}}@media(prefers-reduced-motion:reduce){.spin::before{animation:none}}
+/* Room inspector: height & roof section. */
+.insp-sub{margin:10px 0 8px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.insp-sub>b{display:block;margin-bottom:8px;font-size:12px}
+.insp-sub .help{margin:6px 0}
+.insp-sub input[type=range]{width:100%}

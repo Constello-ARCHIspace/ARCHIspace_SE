@@ -54,6 +54,17 @@ function csrfCheck(): void {
         exit('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Form expired | ARCHIspace</title><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/theme.css"><link rel="stylesheet" href="assets/portal.css"><main class="portal-main narrow"><section class="panel"><h1>Your form expired.</h1><p>This usually happens when a page stays open for a long time or is opened from an old tab. Nothing was saved.</p><a class="button primary" href="' . $back . '">Reload the form</a></section></main></html>');
     }
 }
+/** The signed-in user, or null for a visitor. Unlike requireUser() it never redirects or clears the session. */
+function currentUser(): ?array {
+    global $db;
+    if (!isset($_SESSION['user_id'])) return null;
+    $q = $db->prepare("SELECT id,public_id,name,first_name,email,role,status,session_version FROM users WHERE id=? AND verified_at IS NOT NULL AND status='active'");
+    $q->execute([$_SESSION['user_id']]);
+    $user = $q->fetch(PDO::FETCH_ASSOC);
+    return $user && (int)$user['session_version'] === (int)($_SESSION['session_version'] ?? -1) ? $user : null;
+}
+/** Rate-limit key for a visitor who is not signed in. */
+function visitorKey(): string { return 'ip:' . (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'); }
 function requireUser(bool $json = false): array {
     global $db;
     $q = $db->prepare("SELECT id,public_id,name,first_name,email,role,status,session_version FROM users WHERE id=? AND verified_at IS NOT NULL AND status='active'");

@@ -1,0 +1,38 @@
+/* Public blueprint check (check.php): portal look, landing-page header. */
+.check-page{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#2a2f57 0%,var(--workspace) 60%)}
+.check-top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(16px,5vw,56px);border-bottom:1px solid var(--divider)}
+.check-brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em;color:var(--text-primary);text-decoration:none}
+.check-top nav{display:flex;align-items:center;gap:18px;font-size:13px}
+.check-top nav a{color:var(--text-primary);text-decoration:none}
+.check-top nav a:hover{text-decoration:underline}
+.check-register{padding:8px 14px;border:1px solid var(--control-border);border-radius:6px}
+.check-main{max-width:760px;margin:0 auto;padding:40px 18px 64px;display:grid;gap:20px}
+.check-intro h1{font-size:clamp(30px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:6px 0 10px}
+.check-intro p{color:var(--text-secondary);line-height:1.6;max-width:62ch;margin:0}
+.check-kicker{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)!important}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.check-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.check-cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.check-card{display:grid;gap:8px;align-content:start}
+.check-card h2{font-size:22px;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.check-card p{margin:0;color:var(--text-secondary);line-height:1.6;font-size:14px}
+.check-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted)}
+.check-tag{font-size:11px;font-weight:500;font-family:'IBM Plex Mono',monospace;padding:3px 8px;border-radius:999px;border:1px solid var(--control-border);color:var(--text-secondary)}
+.check-tag.q-good{border-color:#5fb98599;color:#8fd6ab}.check-tag.q-poor{border-color:#f3c57499;color:var(--gold)}
+.check-hazards{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:2px 0 0;padding:0}
+.check-hazards li{font-size:12px;padding:4px 10px;border-radius:999px;background:#f3c57418;border:1px solid #f3c57466;color:var(--gold)}
+.check-cta{padding:26px;border-radius:12px;border:1px solid #5fb98566;background:linear-gradient(135deg,#5fb98522,#2d335955)}
+.check-cta h2{margin:0 0 6px;font-size:22px}
+.check-cta p{margin:0 0 16px;color:var(--text-secondary);line-height:1.6}
+.check-cta p a{color:var(--text-primary);font-weight:600}
+.check-cta-actions{display:flex;flex-wrap:wrap;gap:10px}
+.check-locked h2{font-size:16px;margin:0 0 12px}
+.check-locked ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.check-locked li{display:grid;grid-template-columns:20px 1fr;column-gap:10px;font-size:14px}
+.check-locked li::before{content:"";grid-row:span 2;width:12px;height:14px;margin-top:3px;border:2px solid var(--text-muted);border-radius:3px 3px 2px 2px;box-shadow:inset 0 -6px 0 var(--text-muted)}
+.check-locked li span{color:var(--text-muted);font-size:12px;line-height:1.5}
+.check-again{margin:0;font-size:14px}.check-again a{color:var(--text-primary)}
+.check-source{margin:0}
+.check-main>*{min-width:0}.check-kicker{overflow-wrap:anywhere}
+@media(max-width:640px){.check-cards{grid-template-columns:1fr}.check-top{padding:14px 16px}.check-top nav{gap:10px;font-size:12px}.check-register{padding:7px 10px}.check-main{padding:28px 16px 48px}.check-cta{padding:20px}}
+@media(max-width:380px){.check-top nav a:not(.check-register){display:none}}

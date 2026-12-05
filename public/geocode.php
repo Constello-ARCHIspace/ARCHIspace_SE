@@ -16,7 +16,8 @@
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
-$user = requireUser(true); // owners search their lot address on the upload form
+// Signed-in owners search their lot address on the upload form; visitors on the public blueprint check (check.php).
+$user = currentUser();
 session_write_close();
 
 function geoReply(int $code, array $body): never
@@ -54,7 +55,7 @@ if (is_file($cache) && time() - filemtime($cache) < $maxAge) {
     if (is_array($hit)) geoReply(200, ['results' => $hit, 'cached' => true]);
 }
 
-try { $auth->limit('geocode:user:' . $user['id'], 60, 3600); }
+try { if ($user) $auth->limit('geocode:user:' . $user['id'], 60, 3600); else { $auth->limit('geocode:' . visitorKey(), 20, 3600); $auth->limit('geocode:visitors', 300, 3600); } }
 catch (Throwable) { geoReply(429, ['error' => 'Too many searches. Try again later, or click the map to place the pin.']); }
 
 if (!is_dir($root) && !@mkdir($root, 0775, true)) geoReply(503, ['error' => 'Address search is not available on this server.']);

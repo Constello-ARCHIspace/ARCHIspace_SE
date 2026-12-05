@@ -29,7 +29,7 @@ rejects(fn()=>$auth->register('Test', 'Student', 'x@example.com', $password, $ph
 $hash = $db->query('SELECT password_hash FROM users')->fetchColumn();
 check($hash !== $password && password_verify($password,$hash),'password hashing');
 rejects(fn()=>$auth->login('student@example.com',$password),'unverified account cannot log in');
-rejects(fn()=>$auth->register('Duplicate','Applicant','STUDENT@example.com','Another long passphrase!', $phone, $birthdate), 'duplicate email registration rejected');
+rejects(fn()=>$auth->register('Duplicate','Applicant','STUDENT@example.com','Another long passphrase 2!', $phone, $birthdate), 'duplicate email registration rejected');
 check((int)$db->query('SELECT count(*) FROM users')->fetchColumn() === 1 && count($emails)===1,'duplicate email does not overwrite account or send mail');
 check($db->query('SELECT token_hash FROM verification_tokens')->fetchColumn() !== $emails[0][1],'verification token stored as hash');
 check(!$auth->verify('student@example.com','abc123'),'malformed code rejected');
@@ -40,7 +40,27 @@ check(!$auth->verify('student@example.com',$emails[0][1]),'verification token ca
 check($auth->login('student@example.com',$password)['name'] === 'Test Student','verified login succeeds');
 rejects(fn()=>$auth->login('student@example.com','wrong'),'wrong password rejected');
 rejects(fn()=>$auth->login('missing@example.com',$password),'unknown account rejected');
+// Phone region + local number => international format.
+check(Auth::phoneFrom('PH','0917 123 4567')==='+639171234567','PH local number with trunk 0');
+check(Auth::phoneFrom('US','(415) 555-0123')==='+14155550123' && Auth::phoneFrom('US','1 415 555 0123')==='+14155550123','US with and without leading 1');
+check(Auth::phoneFrom('JM','555 1234')==='+18765551234' && Auth::phoneFrom('JM','876 555 1234')==='+18765551234','NANP island with or without its area code');
+check(Auth::phoneFrom('IT','06 1234 5678')==='+390612345678','Italy keeps its leading 0');
+check(Auth::phoneFrom('GB','07911 123456')==='+447911123456','UK mobile');
+rejects(fn()=>Auth::phoneFrom('XX','09171234567'),'unknown region rejected');
+rejects(fn()=>Auth::phoneFrom('PH','0917-CALL-ME'),'letters in phone rejected');
+rejects(fn()=>Auth::phoneFrom('PH','12'),'too-short phone rejected');
+check(Auth::phoneSplit('+639171234567')===['PH','9171234567'] && Auth::phoneSplit('+18765551234')===['JM','5551234'],'saved number splits back to region and local number');
+check(Auth::phoneSplit('+14155550123')[0]==='US' && Auth::phoneSplit('+447911123456')[0]==='GB','shared calling codes pick the main region');
+check(Auth::phoneSplit('09171234567')===['PH','09171234567'] && Auth::phoneFrom(...Auth::phoneSplit('+390612345678'))==='+390612345678','older local saves and round trips work');
+check(count(Auth::phoneRegions())>200 && isset(Auth::phoneRegions()['PH']),'region list covers every country');
 rejects(fn()=>$auth->register('Test','Student','x@example.com','short', $phone, $birthdate),'short password rejected');
+rejects(fn()=>$auth->register('Test','Student','x@example.com','Abcdefg1!', $phone, $birthdate),'9-character password rejected');
+rejects(fn()=>$auth->register('Test','Student','x@example.com','abcdefgh1!', $phone, $birthdate),'password without a capital rejected');
+rejects(fn()=>$auth->register('Test','Student','x@example.com','Abcdefghi!', $phone, $birthdate),'password without a number rejected');
+rejects(fn()=>$auth->register('Test','Student','x@example.com','Abcdefghi1', $phone, $birthdate),'password without a symbol rejected');
+rejects(fn()=>$auth->register('Test','Student','x@example.com','Abcdefg 1 x', $phone, $birthdate),'a space does not count as a symbol');
+$auth->register('Ten','Chars','ten@example.com','Abcdefgh1!', $phone, $birthdate);
+check((int)$db->query("SELECT count(*) FROM users WHERE email='ten@example.com'")->fetchColumn()===1,'10 characters with capital, number and symbol accepted');
 rejects(fn()=>$auth->register('Test','Student','x@example.com',str_repeat('x',73), $phone, $birthdate),'long password rejected before bcrypt truncation');
 $auth->register('María José', 'de la Cruz', 'next@example.com', $password, $phone, $birthdate, ' A ');
 check($db->query("SELECT first_name,middle_name,last_name,name FROM users WHERE email='next@example.com'")->fetch(PDO::FETCH_NUM) === ['María José', 'A', 'de la Cruz', 'María José A de la Cruz'], 'compound names and optional middle name round-trip');

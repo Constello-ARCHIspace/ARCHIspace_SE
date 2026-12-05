@@ -124,3 +124,27 @@
 @media (prefers-reduced-motion: reduce) {
     .admin-nav a, .admin-console tbody tr { transition: none; }
 }
+/* Overview hero: same pattern as the owner dashboard intro (poster headline, two actions, live visual). */
+.admin-intro{position:relative;isolation:isolate;display:grid;grid-template-columns:1.12fr 1fr;border-radius:10px;overflow:hidden;background:var(--navy);border:1px solid var(--divider)}
+.admin-intro::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 45%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 80% 70% at 50% 45%,#000 40%,transparent 100%)}
+.admin-intro-copy{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:clamp(28px,4vw,54px) 20px}
+.admin-intro-copy .crumb{justify-content:center}
+.admin-intro h1{margin:8px 0 0;font-size:var(--display);line-height:.95!important}
+.admin-intro h1 .h-light{font-size:.45em;letter-spacing:-.02em;margin-bottom:.2em}
+.admin-intro-copy>p:not(.crumb){margin:16px 0 0;max-width:58ch;color:var(--on-navy);font-size:15px;line-height:1.65;text-wrap:balance}
+.admin-intro-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
+.admin-intro-actions>*{justify-content:center;min-height:52px;min-width:202px;padding:12px 24px;border-radius:999px;font-size:16px;font-weight:600}
+.admin-intro-actions .intro-secondary{background:transparent;color:var(--text-primary);border:1px solid var(--control-border)}
+.admin-intro-actions .intro-secondary:hover{background:var(--navy-hover)}
+.admin-pipeline{margin:0;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:clamp(24px,3vw,40px);border-left:1px solid var(--divider)}
+.stage{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px 12px}
+.stage span{font:10px/1.5 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-muted)}
+.stage strong{font-size:clamp(28px,2.6vw,40px);font-weight:700;letter-spacing:-.05em;line-height:1;color:var(--text-primary)}
+.stage-bar{grid-column:1/-1;width:100%;height:6px;border:0;border-radius:3px;background:#1a1f1c;overflow:hidden;-webkit-appearance:none;appearance:none}
+.stage-bar::-webkit-progress-bar{background:#1a1f1c;border-radius:3px}
+.stage-bar::-webkit-progress-value{background:var(--action);border-radius:3px}
+.stage-bar::-moz-progress-bar{background:var(--action);border-radius:3px}
+.stage-waiting .stage-bar::-webkit-progress-value{background:var(--gold)}.stage-waiting .stage-bar::-moz-progress-bar{background:var(--gold)}
+.admin-pipeline figcaption{display:flex;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--divider);font-size:13px}
+.admin-pipeline figcaption span{color:var(--text-muted);font-size:12px}
+@media(max-width:900px){.admin-intro{grid-template-columns:1fr}.admin-pipeline{border-left:0;border-top:1px solid var(--divider)}}

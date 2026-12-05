@@ -16,7 +16,7 @@
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
-requireUser(true);
+requireStaff(false,true);
 session_write_close();
 header('Content-Type: application/json'); header('X-Content-Type-Options: nosniff'); header('Cache-Control: no-store');
 function badElevation(string $message): never { http_response_code(400); echo json_encode(['error'=>$message]); exit; }

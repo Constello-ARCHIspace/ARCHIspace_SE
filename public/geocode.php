@@ -16,7 +16,7 @@
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
-$user = requireUser(true);
+$user = requireStaff(false,true);
 session_write_close();
 
 function geoReply(int $code, array $body): never

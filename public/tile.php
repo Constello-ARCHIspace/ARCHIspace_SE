@@ -13,7 +13,7 @@
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
-$user = requireUser(true);
+$user = requireStaff(false,true);
 session_write_close(); // tiles load in parallel; do not hold the session lock
 
 function tileFail(int $code, string $message): never

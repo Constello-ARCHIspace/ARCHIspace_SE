@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/bootstrap.php';
-$currentUser = requireUser();
+$currentUser = requireStaff();
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(24));
 $appTitle = 'Design Studio';
 $defaultProjectName = 'Untitled house';

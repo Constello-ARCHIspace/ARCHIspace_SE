@@ -8,7 +8,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
 require dirname(__DIR__) . '/app/Projects.php';
 require dirname(__DIR__) . '/app/Designs.php';
-$user = requireUser(true);
+$user = requireStaff(false,true);
 header('Content-Type: application/json');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');

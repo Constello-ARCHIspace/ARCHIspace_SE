@@ -75,8 +75,8 @@ $events=array_slice($events,0,4);
     <a class="brand" href="dashboard.php"><span class="brand-mark"><?= icon('imgArchispaceMark','admin') ?></span>archispace</a>
     <nav aria-label="Workspace">
         <a href="dashboard.php"<?= $showReports ? '' : ' aria-current="page"' ?>>Dashboard</a>
-        <a href="studio.php">Design studio</a>
-        <a href="profile.php#submissions">My submissions</a>
+        <a href="profile.php#upload">Upload blueprints</a>
+        <a href="profile.php#submissions">My uploads</a>
         <a href="dashboard.php?tab=reports"<?= $showReports ? ' aria-current="page"' : '' ?>>Reports and feedback</a>
     </nav>
     <div class="nav-account">
@@ -90,11 +90,11 @@ $events=array_slice($events,0,4);
     <?php if(!$showReports): ?>
     <section class="dash-intro <?= $latest ? 'has-submission' : '' ?>" aria-labelledby="intro-heading">
         <div class="dash-intro-copy">
-            <h1 id="intro-heading"><span class="h-light">Your design</span><em>workspace.</em></h1>
-            <p>Start a new project, reopen a saved design or check the feedback on your latest submission.</p>
+            <h1 id="intro-heading"><span class="h-light">Your plans,</span><em>reviewed.</em></h1>
+            <p>Upload your blueprints, tell the architect what you need, and follow the conversation on each upload.</p>
             <div class="dash-actions">
-                <a class="button primary" href="studio.php?tool=new"><?= dashIcon('plus') ?>Create new project</a>
-                <a class="dash-link" href="studio.php?tool=designs">Open saved designs <?= dashIcon('arrow') ?></a>
+                <a class="button primary" href="profile.php#upload"><?= dashIcon('plus') ?>Upload blueprints</a>
+                <a class="dash-link" href="profile.php#submissions">My uploads <?= dashIcon('arrow') ?></a>
             </div>
         </div>
         <?php if(!$latest): ?>
@@ -107,20 +107,20 @@ $events=array_slice($events,0,4);
 
     <?php if($latest): ?>
     <section class="dash-review" aria-labelledby="latest-title">
-        <div class="dash-section-head"><h2 id="latest-title">Latest submission</h2><a class="dash-link" href="profile.php#submissions">My submissions (<?= $total ?>) <?= dashIcon('arrow') ?></a></div>
+        <div class="dash-section-head"><h2 id="latest-title">Latest upload</h2><a class="dash-link" href="profile.php#submissions">My uploads (<?= $total ?>) <?= dashIcon('arrow') ?></a></div>
         <div class="dash-review-grid">
             <article class="dash-project">
                 <div class="dash-details">
                     <div class="dash-tags"><span><?= esc((string)$latest['kind']) ?></span><?= dashStatus((string)$latest['status']) ?></div>
                     <h3><?= esc((string)$latest['name']) ?></h3>
                     <p>Submitted <?= dateLabel($latest['created_at']) ?><br>Reviewer: <?= esc((string)($latest['reviewer_name'] ?: 'Awaiting assignment')) ?></p>
-                    <a class="dash-link" href="project.php?id=<?= (int)$latest['id'] ?>">View plan and feedback <?= dashIcon('arrow') ?></a>
+                    <a class="dash-link" href="project.php?id=<?= (int)$latest['id'] ?>">Open files and comments <?= dashIcon('arrow') ?></a>
                 </div>
                 <div class="dash-plan">
                     <?php if($detailOk && $roomCount): ?>
                     <canvas class="review-plan" width="640" height="300" data-rooms="<?= esc($roomsJson) ?>" role="img" aria-label="<?= esc(implode(', ',array_map(fn($r)=>$r['name'].' '.$r['w'].' by '.$r['d'].' metres',$rooms))) ?>"></canvas>
                     <p><?= $roomCount ?> <?= $roomCount===1?'room':'rooms' ?> · <?= number_format($area,1) ?> m²</p>
-                    <?php else: ?><p>Plan preview unavailable</p><?php endif; ?>
+                    <?php else: ?><p>Blueprint files · open the upload to view them</p><?php endif; ?>
                 </div>
             </article>
             <?php if($events): ?>
@@ -144,15 +144,15 @@ $events=array_slice($events,0,4);
             <section aria-labelledby="actions-title">
                 <div class="dash-section-head"><h2 id="actions-title" class="dash-eyebrow">What you can do</h2></div>
                 <div class="dash-outcome-list">
-                    <a href="studio.php?tool=report"><span class="dash-tile"><?= dashIcon('download') ?></span><div><h3>Export a readiness report</h3><p>Print or save a PDF of your floor plans and concept estimates.</p></div><?= dashIcon('arrow') ?></a>
-                    <a href="studio.php?tool=review"><span class="dash-tile"><?= dashIcon('message') ?></span><div><h3>Ask a reviewer for feedback</h3><p>Share a snapshot of your design and tell the reviewer what to look at.</p></div><?= dashIcon('arrow') ?></a>
+                    <a href="profile.php#upload"><span class="dash-tile"><?= dashIcon('download') ?></span><div><h3>Upload more blueprints</h3><p>Send new or updated plans as PNG, JPG or PDF.</p></div><?= dashIcon('arrow') ?></a>
+                    <a href="profile.php#submissions"><span class="dash-tile"><?= dashIcon('message') ?></span><div><h3>Comment on an upload</h3><p>Ask the architect a question or add details on any of your uploads.</p></div><?= dashIcon('arrow') ?></a>
                 </div>
                 <p class="dash-callout"><?= dashIcon('info') ?><span>Archispace produces concept plans and estimates. Use the report to discuss your concept with a qualified professional.</span></p>
             </section>
             <section aria-labelledby="feedback-title">
                 <div class="dash-section-head">
                     <h2 id="feedback-title" class="dash-eyebrow">Latest feedback<?= $latest ? ' · '.esc((string)$latest['name']) : '' ?></h2>
-                    <?php if($latest): ?><a class="dash-link" href="project.php?id=<?= (int)$latest['id'] ?>">View plan <?= dashIcon('arrow') ?></a><?php endif; ?>
+                    <?php if($latest): ?><a class="dash-link" href="project.php?id=<?= (int)$latest['id'] ?>">Open upload <?= dashIcon('arrow') ?></a><?php endif; ?>
                 </div>
                 <?php if($feedback): ?>
                 <div class="dash-feedback-list">
@@ -173,7 +173,7 @@ $events=array_slice($events,0,4);
                 <?php elseif($latest): ?>
                 <div class="dash-empty"><h3>No feedback yet</h3><p><?= $latest['reviewer_name'] ? esc((string)$latest['reviewer_name']).' is reviewing this submission. Their comments will appear here.' : 'An admin will assign a reviewer. Their comments will appear here.' ?></p></div>
                 <?php elseif($submissionsAvailable): ?>
-                <div class="dash-empty"><h3>No submissions yet</h3><p>After you submit, you can track feedback here and in <a href="profile.php#submissions">My submissions</a>.</p></div>
+                <div class="dash-empty"><h3>No uploads yet</h3><p>After you upload blueprints, the architect's feedback appears here and in <a href="profile.php#submissions">My uploads</a>.</p></div>
                 <?php endif; ?>
             </section>
         </div>
@@ -183,5 +183,5 @@ $events=array_slice($events,0,4);
     <p class="notice" role="status">We couldn’t load your submissions. <a href="<?= $showReports ? 'dashboard.php?tab=reports' : 'dashboard.php' ?>">Try again</a>.</p>
     <?php endif; ?>
 </main>
-<?= siteFooter() ?>
+<?= siteFooter($user) ?>
 </body></html>

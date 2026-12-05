@@ -12,16 +12,16 @@ if ($view === 'reset' && isset($_GET['token'])) {
 }
 if (isset($_SESSION['user_id']) && !in_array($view, ['verify','reset'], true)) { header('Location: ' . accountHome(requireUser())); exit; }
 $error = ''; $message = $_SESSION['notice'] ?? ''; unset($_SESSION['notice']);
-$email = $view === 'verify' ? (string)($_SESSION['pending_email'] ?? '') : ''; $firstName = ''; $middleName = ''; $lastName = ''; $birthdate = ''; $phone = '';
+$email = $view === 'verify' ? (string)($_SESSION['pending_email'] ?? '') : ''; $firstName = ''; $middleName = ''; $lastName = ''; $birthdate = ''; $phone = ''; $phoneRegion = 'PH';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrfValid()) {
     // Stale token: show the form again with a fresh token and the typed details (never passwords) instead of a dead end.
     $keep = fn(string $key): string => is_string($_POST[$key] ?? null) ? mb_substr(trim($_POST[$key]), 0, 254) : '';
-    $email = $keep('email'); $firstName = $keep('first_name'); $lastName = $keep('last_name'); $birthdate = $keep('birthdate'); $phone = $keep('phone');
+    $email = $keep('email'); $firstName = $keep('first_name'); $lastName = $keep('last_name'); $birthdate = $keep('birthdate'); $phone = $keep('phone'); $phoneRegion = $keep('phone_region') ?: 'PH';
     $error = 'This form expired, so nothing was saved. Check your details and submit again.';
     http_response_code(403);
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
-        foreach (['email','first_name','middle_name','last_name','birthdate','phone','password','confirmation','code'] as $key) {
+        foreach (['email','first_name','middle_name','last_name','birthdate','phone','phone_region','password','confirmation','code'] as $key) {
             if (isset($_POST[$key]) && !is_string($_POST[$key])) throw new InvalidArgumentException('Invalid form input.');
         }
         $email = trim($_POST['email'] ?? '');
@@ -30,6 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrfValid()) {
         $lastName = $_POST['last_name'] ?? '';
         $birthdate = trim($_POST['birthdate'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
+        $phoneRegion = $_POST['phone_region'] ?? 'PH';
         $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown'; // Never trust client-provided proxy headers.
         $auth->limit('ip:' . $view . ':' . $ip, $view === 'login' ? 30 : 10, 900);
         if ($view !== 'reset') {
@@ -39,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrfValid()) {
         }
         if ($view === 'register') {
             if (($_POST['password'] ?? '') !== ($_POST['confirmation'] ?? '')) throw new InvalidArgumentException('Passwords do not match.');
-            $auth->register($firstName, $lastName, $email, $_POST['password'] ?? '', $phone, $birthdate, $middleName);
+            $auth->register($firstName, $lastName, $email, $_POST['password'] ?? '', Auth::phoneFrom($phoneRegion, $phone), $birthdate, $middleName);
             $_SESSION['pending_email'] = $email;
             $_SESSION['notice'] = 'We sent a 6-digit code to your email. Enter it below to activate your account.';
             header('Location: auth.php?view=verify', true, 303); exit;
@@ -99,9 +100,9 @@ $subtitles = ['login'=>'Pick up where your last idea left off.', 'register'=>'',
 <?php if ($view === 'register'): ?>
 <div class="name-row"><div class="field"><label for="first_name">First name</label><input id="first_name" name="first_name" autocomplete="given-name" maxlength="80" value="<?= esc($firstName) ?>" required></div><div class="field"><label for="last_name">Last name</label><input id="last_name" name="last_name" autocomplete="family-name" maxlength="80" value="<?= esc($lastName) ?>" required></div></div>
 <div class="field"><label for="birthdate">Birthdate</label><input id="birthdate" type="date" name="birthdate" autocomplete="bday" min="<?= esc((new DateTimeImmutable('today'))->modify('-120 years')->format('Y-m-d')) ?>" max="<?= esc((new DateTimeImmutable('today'))->modify('-18 years')->format('Y-m-d')) ?>" value="<?= esc($birthdate) ?>" aria-describedby="birthdate-help" required><p id="birthdate-help" class="hint">You must be at least 18 years old to create an account.</p></div>
-<div class="field"><label for="phone">Phone number</label><input type="tel" id="phone" name="phone" autocomplete="tel" maxlength="24" placeholder="0917 123 4567" value="<?= esc($phone) ?>" required></div>
+<div class="field"><span class="field-label" id="phone-label">Phone number</span><div class="phone-row" role="group" aria-labelledby="phone-label"><select id="phone_region" name="phone_region" aria-label="Region" required><?php foreach (Auth::phoneRegions() as $iso => [$regionName, $dial]): ?><option value="<?= esc($iso) ?>"<?= $iso === $phoneRegion ? ' selected' : '' ?>><?= esc($regionName) ?> (+<?= esc($dial) ?>)</option><?php endforeach; ?></select><input type="tel" id="phone" name="phone" autocomplete="tel-national" aria-label="Phone number" maxlength="24" placeholder="917 123 4567" value="<?= esc($phone) ?>" required></div></div>
 <?php endif; ?>
-<?php if ($view !== 'reset'): ?><div class="field"><label for="email">Email address</label><input id="email" type="email" name="email" autocomplete="email" maxlength="254" placeholder="you@example.com" value="<?= esc($email) ?>" required></div><?php endif; ?>
+<?php if ($view !== 'reset'): ?><div class="field"><label for="email">Email address</label><input id="email" type="email" name="email" autocomplete="email" maxlength="254" placeholder="archispace@gmail.com" value="<?= esc($email) ?>" required></div><?php endif; ?>
 <?php if ($view === 'verify'): ?><div class="field"><label for="code">Verification code</label><input id="code" class="otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus></div><?php endif; ?>
 <?php if (in_array($view, ['login','register','reset'], true)): ?><div class="field"><label for="password">Password</label><div class="password-field"><input id="password" type="password" name="password" autocomplete="<?= $view === 'login' ? 'current-password' : 'new-password' ?>" <?= $view === 'login' ? '' : 'minlength="10"' ?> required><button type="button" class="reveal" data-toggle="password" aria-label="Show password" aria-pressed="false"><?= $view === 'login' ? 'Show password' : 'Show' ?></button></div></div>
 <?php if ($view !== 'login'): ?><div class="field"><label for="confirmation">Confirm password</label><div class="password-field"><input id="confirmation" type="password" name="confirmation" autocomplete="new-password" required><button type="button" class="reveal" data-toggle="confirmation" aria-label="Show confirmation password" aria-pressed="false">Show</button></div><p id="password-match" class="hint pw-status" aria-live="polite"></p></div>

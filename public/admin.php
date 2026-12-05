@@ -66,6 +66,25 @@ $initials=mb_strtoupper(mb_substr((string)$user['name'],0,2));
 <div class="admin-main">
 <main class="portal-main admin-content">
 <?php if(isset($_SESSION['portal_notice'])){echo '<div class="notice" role="status">'.esc((string)$_SESSION['portal_notice']).'</div>';unset($_SESSION['portal_notice']);} ?>
+<?php if($view==='overview'): $pipeTotal=max(1,(int)$stats['total']); ?>
+<section class="admin-intro" aria-labelledby="admin-intro-title">
+    <div class="admin-intro-copy">
+        <p class="crumb">Administration / Overview</p>
+        <h1 id="admin-intro-title"><span class="h-light">Project</span><em>overview.</em></h1>
+        <p><?= esc($intro) ?></p>
+        <div class="admin-intro-actions">
+            <a class="button primary" href="admin.php?view=queue"><?= adminIcon('inbox') ?>Open review queue</a>
+            <button type="button" class="intro-secondary" data-open="inviteDialog"><?= adminIcon('plus') ?>Invite user</button>
+        </div>
+    </div>
+    <figure class="admin-pipeline" aria-label="Review pipeline">
+        <?php foreach([['Submitted',(int)$stats['total'],'all'],['Needs a reviewer',(int)$stats['unassigned'],'waiting'],['Assigned',(int)$stats['assigned'],'assigned']] as [$stageName,$stageCount,$stageKind]): ?>
+        <div class="stage stage-<?= $stageKind ?>"><span><?= esc($stageName) ?></span><strong><?= $stageCount ?></strong><progress class="stage-bar" max="<?= $pipeTotal ?>" value="<?= $stageCount ?>" aria-label="<?= esc($stageName) ?>: <?= $stageCount ?> of <?= (int)$stats['total'] ?>"></progress></div>
+        <?php endforeach; ?>
+        <figcaption><strong>Review pipeline</strong><span>Live from submitted projects</span></figcaption>
+    </figure>
+</section>
+<?php else: ?>
 <div class="page-heading">
     <div><p class="crumb">Administration / <?= esc($crumb) ?></p><h1><?= esc($heading) ?></h1><p><?= esc($intro) ?></p></div>
     <div class="admin-heading-actions">
@@ -73,6 +92,7 @@ $initials=mb_strtoupper(mb_substr((string)$user['name'],0,2));
         <?php if(in_array($view,['overview','users'],true)): ?><button type="button" class="primary" data-open="inviteDialog"><?= adminIcon('plus') ?>Invite user</button><?php endif; ?>
     </div>
 </div>
+<?php endif; ?>
 <?php if($view==='overview'): ?><section class="metrics" aria-label="Overview">
 <div class="panel metric"><div class="metric-top"><p>All projects</p><span class="metric-icon"><?= adminIcon('folder') ?></span></div><strong><?= (int)$stats['total'] ?></strong><small>Submitted project snapshots</small></div>
 <div class="panel metric"><div class="metric-top"><p>Active users</p><span class="metric-icon"><?= adminIcon('users') ?></span></div><strong><?= (int)$stats['active_users'] ?></strong><small>Verified accounts with access</small></div>

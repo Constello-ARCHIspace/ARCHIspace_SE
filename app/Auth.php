@@ -52,6 +52,51 @@ final class Auth
         $this->sendVerification((int)$this->db->lastInsertId(), $email);
     }
 
+    /** @return array<string,array{0:string,1:string}> ISO code => [name, calling code] */
+    public static function phoneRegions(): array
+    {
+        static $regions = null;
+        return $regions ??= require __DIR__ . '/phone-regions.php';
+    }
+
+    /** Splits a saved number back into [region, local number] for editing, e.g. "+639171234567" => ["PH", "9171234567"]. */
+    public static function phoneSplit(?string $phone, string $fallback = 'PH'): array
+    {
+        $phone = (string)$phone;
+        // Older saves without a + are local numbers; show them as typed under the fallback region.
+        if (!str_starts_with($phone, '+')) return [$fallback, $phone];
+        $digits = substr($phone, 1);
+        // Shared codes resolve to the most common region; the person can switch it before saving.
+        $preferred = ['1'=>'US', '7'=>'RU', '39'=>'IT', '44'=>'GB', '262'=>'RE'];
+        $best = null;
+        foreach (self::phoneRegions() as $iso => [, $code]) {
+            if (!str_starts_with($digits, $code)) continue;
+            if ($best === null || strlen($code) > strlen($best[1]) || (strlen($code) === strlen($best[1]) && ($preferred[$code] ?? '') === $iso)) $best = [$iso, $code];
+        }
+        return $best ? [$best[0], substr($digits, strlen($best[1]))] : [$fallback, $phone];
+    }
+
+    /** Joins a chosen region and a locally written number into international format, e.g. PH + "0917 123 4567" => "+639171234567". */
+    public static function phoneFrom(string $region, string $number): string
+    {
+        $regions = self::phoneRegions();
+        if (!isset($regions[$region])) throw new InvalidArgumentException('Choose the region for your phone number.');
+        $code = $regions[$region][1];
+        $number = trim($number);
+        if ($number === '' || strlen($number) > 24 || !preg_match('/^[0-9 ().-]+$/D', $number)) {
+            throw new InvalidArgumentException('Enter your phone number using digits only.');
+        }
+        $digits = preg_replace('/\D/', '', $number);
+        // Drop the domestic trunk 0 (0917… => 917…). Italy and Vatican City keep it in international numbers.
+        if (!in_array($region, ['IT', 'VA'], true)) $digits = preg_replace('/^0/', '', $digits);
+        // NANP: accept a leading 1 and, for island codes like 1876, a typed area code.
+        if ($code[0] === '1') {
+            if (strlen($digits) === 11 && $digits[0] === '1') $digits = substr($digits, 1);
+            if (strlen($code) === 4 && strlen($digits) === 10 && str_starts_with($digits, substr($code, 1))) $digits = substr($digits, 3);
+        }
+        return self::phone('+' . $code . $digits);
+    }
+
     private static function phone(string $phone): string
     {
         $phone = trim($phone);
@@ -92,8 +137,12 @@ final class Auth
     private static function passwordHash(string $password): string
     {
         // 72-byte ceiling prevents bcrypt truncation on PHP installations without Argon2.
-        if (mb_strlen($password) < 15 || strlen($password) > 72 || str_contains($password, "\0")) {
-            throw new InvalidArgumentException('Use at least 15 characters and no more than 72 bytes for your password.');
+        if (strlen($password) > 72 || str_contains($password, "\0")) {
+            throw new InvalidArgumentException('Use no more than 72 bytes for your password.');
+        }
+        // A symbol is anything that is not a letter, number or space.
+        if (mb_strlen($password) < 10 || !preg_match('/\p{Lu}/u', $password) || !preg_match('/\p{N}/u', $password) || !preg_match('/[^\p{L}\p{N}\s]/u', $password)) {
+            throw new InvalidArgumentException('Your password needs at least 10 characters, including a capital letter, a number and a symbol.');
         }
         return password_hash($password, PASSWORD_DEFAULT);
     }

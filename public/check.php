@@ -47,10 +47,10 @@ $tel = 'tel:' . preg_replace('/[^0-9+]/', '', $contactPhone);
 </head>
 <body class="check-page">
 <header class="check-top">
-    <a class="check-brand" href="index.php" aria-label="ARCHIspace home"><img src="assets/figma/login-imgArchispaceMark.svg" width="26" height="26" alt="">archispace</a>
+    <a class="check-brand" href="index.php" aria-label="ARCHIspace home"><img src="assets/figma/login-imgArchispaceMark.svg" width="28" height="28" alt="">archispace</a>
     <nav aria-label="Account">
-        <?php if ($signedIn): ?><a href="index.php">My workspace</a>
-        <?php else: ?><a href="auth.php">Log in</a><a class="check-register" href="auth.php?view=register">Create an account</a><?php endif; ?>
+        <?php if ($signedIn): ?><a class="check-register" href="index.php">My workspace</a>
+        <?php else: ?><a href="auth.php">Log in</a><a class="check-register" href="auth.php?view=register">Register</a><?php endif; ?>
     </nav>
 </header>
 <main class="check-main">

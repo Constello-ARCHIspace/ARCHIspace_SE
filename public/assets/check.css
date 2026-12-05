@@ -1,11 +1,14 @@
 /* Public blueprint check (check.php): portal look, landing-page header. */
 .check-page{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#2a2f57 0%,var(--workspace) 60%)}
-.check-top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(16px,5vw,56px);border-bottom:1px solid var(--divider)}
-.check-brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em;color:var(--text-primary);text-decoration:none}
-.check-top nav{display:flex;align-items:center;gap:18px;font-size:13px}
-.check-top nav a{color:var(--text-primary);text-decoration:none}
-.check-top nav a:hover{text-decoration:underline}
-.check-register{padding:8px 14px;border:1px solid var(--control-border);border-radius:6px}
+/* Header matches the landing page (landing.css .lp-nav / .lp-brand / .lp-register). */
+.check-top{display:flex;align-items:center;gap:clamp(16px,3vw,48px);padding:20px clamp(20px,6vw,104px)}
+.check-brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;letter-spacing:-.04em;color:#f1efe8;text-decoration:none}
+.check-brand img{filter:brightness(0) invert(1)}
+.check-top nav{display:flex;align-items:center;gap:clamp(18px,3vw,44px);margin-left:auto;font-size:13px}
+.check-top nav a{padding:10px 0;color:#c9cfdb;text-decoration:none;transition:color .2s}
+.check-top nav a:hover{color:#fff}
+.check-top nav a.check-register{display:inline-flex;align-items:center;min-height:42px;padding:0 20px;border:1px solid #ffffff8c;border-radius:6px;color:#f1efe8;font-weight:500;transition:background .2s,border-color .2s}
+.check-top nav a.check-register:hover{background:#ffffff14;border-color:#fff}
 .check-main{max-width:760px;margin:0 auto;padding:40px 18px 64px;display:grid;gap:20px}
 .check-intro h1{font-size:clamp(30px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:6px 0 10px}
 .check-intro p{color:var(--text-secondary);line-height:1.6;max-width:62ch;margin:0}
@@ -25,7 +28,7 @@
 .check-cta h2{margin:0 0 6px;font-size:22px}
 .check-cta p{margin:0 0 16px;color:var(--text-secondary);line-height:1.6}
 .check-cta p a{color:var(--text-primary);font-weight:600}
-.check-cta-actions{display:flex;flex-wrap:wrap;gap:10px}
+.check-cta-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .check-locked h2{font-size:16px;margin:0 0 12px}
 .check-locked ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .check-locked li{display:grid;grid-template-columns:20px 1fr;column-gap:10px;font-size:14px}
@@ -34,5 +37,5 @@
 .check-again{margin:0;font-size:14px}.check-again a{color:var(--text-primary)}
 .check-source{margin:0}
 .check-main>*{min-width:0}.check-kicker{overflow-wrap:anywhere}
-@media(max-width:640px){.check-cards{grid-template-columns:1fr}.check-top{padding:14px 16px}.check-top nav{gap:10px;font-size:12px}.check-register{padding:7px 10px}.check-main{padding:28px 16px 48px}.check-cta{padding:20px}}
-@media(max-width:380px){.check-top nav a:not(.check-register){display:none}}
+@media(max-width:640px){.check-cards{grid-template-columns:1fr}.check-main{padding:28px 16px 48px}.check-cta{padding:20px}}
+@media(max-width:760px){.check-top nav a:not(.check-register){display:none}}

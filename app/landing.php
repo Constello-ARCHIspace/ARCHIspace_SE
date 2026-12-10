@@ -21,6 +21,7 @@ declare(strict_types=1);
         <a href="#upload">Upload</a>
         <a href="#review">Review</a>
         <a href="#together">Together</a>
+        <a href="help.php">Help</a>
         <a href="auth.php">Log in</a>
     </nav>
     <a class="lp-register" href="auth.php?view=register">Register</a>
@@ -304,7 +305,7 @@ declare(strict_types=1);
             <small>No account needed: a free first check of your drawing and lot against Project NOAH hazard maps.</small>
         </div>
     </div>
-    <footer class="lp-foot"><span>© <?= date('Y') ?> ARCHIspace · Concept planning</span><span>Concept plans support — and never replace — qualified architecture and engineering advice.</span></footer>
+    <footer class="lp-foot"><span>© <?= date('Y') ?> ARCHIspace · Concept planning</span><span>Concept plans support — and never replace — qualified architecture and engineering advice.</span><a href="help.php">Help center</a></footer>
 </section>
 </main>
 </body>

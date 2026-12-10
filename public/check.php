@@ -5,9 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/portal.php';
 require_once dirname(__DIR__) . '/app/QuickCheck.php';
 
-// Placeholders until the team sets real contact details in config.php ('contact_email', 'contact_phone').
-$contactEmail = (string)($config['contact_email'] ?? 'contact@archispace.example');
-$contactPhone = (string)($config['contact_phone'] ?? '+63 900 000 0000');
+[$contactEmail, $contactPhone] = supportContact();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfCheck();
@@ -50,7 +48,7 @@ $tel = 'tel:' . preg_replace('/[^0-9+]/', '', $contactPhone);
     <a class="check-brand" href="index.php" aria-label="ARCHIspace home"><img src="assets/figma/login-imgArchispaceMark.svg" width="28" height="28" alt="">archispace</a>
     <nav aria-label="Account">
         <?php if ($signedIn): ?><a class="check-register" href="index.php">My workspace</a>
-        <?php else: ?><a href="auth.php">Log in</a><a class="check-register" href="auth.php?view=register">Register</a><?php endif; ?>
+        <?php else: ?><a href="help.php">Help</a><a href="auth.php">Log in</a><a class="check-register" href="auth.php?view=register">Register</a><?php endif; ?>
     </nav>
 </header>
 <main class="check-main">

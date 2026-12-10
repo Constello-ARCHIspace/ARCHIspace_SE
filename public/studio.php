@@ -259,7 +259,7 @@ canvas#plan2d{display:none;cursor:default}
   </div>
   <input type="file" id="loadFile" accept=".json,application/json" hidden>
 </header>
-<nav class="workflow" aria-label="Planning steps"><span class="workflow-label">RESIDENTIAL / CONCEPT PLAN</span><button data-step="blueprint"><span>01</span>Import blueprint</button><button data-step="design" class="active" aria-current="step"><span>02</span>Design site</button><button data-step="simulate"><span>03</span>Simulate</button><button data-step="readiness"><span>04</span>Review readiness</button><button class="quick-guide" id="quickGuide" data-tour-key="<?= esc('archispace-tour-v1-' . $currentUser['public_id']) ?>"><img src="assets/figma/studio-imgCircleHelp.svg" alt="">Quick guide</button></nav>
+<nav class="workflow" aria-label="Planning steps"><span class="workflow-label">RESIDENTIAL / CONCEPT PLAN</span><button data-step="blueprint"><span>01</span>Import blueprint</button><button data-step="design" class="active" aria-current="step"><span>02</span>Design site</button><button data-step="simulate"><span>03</span>Simulate</button><button data-step="readiness"><span>04</span>Review readiness</button><button class="quick-guide" id="quickGuide" data-tour-key="<?= esc('archispace-tour-v1-' . $currentUser['public_id']) ?>"><img src="assets/figma/studio-imgCircleHelp.svg" alt="">Quick guide</button><a class="studio-help" href="help.php" target="_blank" rel="noopener" title="Opens in a new tab">Help</a></nav>
 <div class="app">
 <aside class="side left" id="left">
   <div class="tabs"><button class="tab on" data-tab="build">Build</button><button class="tab" data-tab="site">Site</button><button class="tab" data-tab="env">Environment</button></div>

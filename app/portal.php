@@ -13,6 +13,8 @@ function integerInput(array $source,string $key,int $default=0): int {
     if(!is_string($v)&&!is_int($v))throw new InvalidArgumentException('Invalid number.');
     if(!preg_match('/^[0-9]{1,10}$/D',(string)$v))throw new InvalidArgumentException('Invalid number.');return (int)$v;
 }
+// Placeholders until the team sets real contact details in config.php ('contact_email', 'contact_phone').
+function supportContact(): array {global $config;return [(string)($config['contact_email']??'contact@archispace.example'),(string)($config['contact_phone']??'+63 900 000 0000')];}
 function icon(string $name,string $prefix='admin'): string {return '<img class="icon" alt="" src="assets/figma/'.esc($prefix.'-'.$name).'.svg">';}
 function csrfField(): void {echo '<input type="hidden" name="csrf" value="'.esc($_SESSION['csrf']).'">';}
 function hidden(string $name,int|string $value): void {echo '<input type="hidden" name="'.esc($name).'" value="'.esc((string)$value).'">';}
@@ -27,9 +29,9 @@ function accountLink(array $user): string {
 function portalHeader(string $title,array $user): void {
     $role=$user['role'];$prefix=$role==='sub_admin'?'subadmin':'admin';$home=accountHome($user);$owner=$role==='user';$onProfile=basename((string)($_SERVER['SCRIPT_NAME']??''))==='profile.php';
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.esc($title).' | Archispace</title><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/theme.css"><link rel="stylesheet" href="assets/portal.css">'.($owner?'<link rel="stylesheet" href="assets/dashboard.css">':'').'<script src="assets/portal.js" defer></script><script src="assets/tilt.js" defer></script></head><body'.($owner?' class="dashboard"':'').'><header class="portal-nav"><a class="brand" href="'.esc($home).'"><span class="brand-mark">'.icon('imgArchispaceMark',$prefix).'</span>archispace</a><nav aria-label="Workspace">';
-    if($role==='admin')echo '<a href="admin.php">Overview</a><a href="admin.php?view=queue">All projects</a><a href="admin.php?view=users">Users &amp; roles</a><a href="admin.php?view=reviewers">Reviewers</a><a href="admin.php?view=audit">Audit log</a>';
-    elseif($role==='sub_admin')echo '<a href="subadmin.php">Assigned projects</a><a href="subadmin.php?published=1">My reviews</a><a href="#review-guide">Review guide</a>';
-    else echo '<a href="dashboard.php">Dashboard</a><a href="profile.php#upload">Upload blueprints</a><a href="profile.php#submissions">My uploads</a><a href="dashboard.php?tab=reports">Reports and feedback</a>';
+    if($role==='admin')echo '<a href="admin.php">Overview</a><a href="admin.php?view=queue">All projects</a><a href="admin.php?view=users">Users &amp; roles</a><a href="admin.php?view=reviewers">Reviewers</a><a href="admin.php?view=audit">Audit log</a><a href="help.php">Help</a>';
+    elseif($role==='sub_admin')echo '<a href="subadmin.php">Assigned projects</a><a href="subadmin.php?published=1">My reviews</a><a href="#review-guide">Review guide</a><a href="help.php">Help</a>';
+    else echo '<a href="dashboard.php">Dashboard</a><a href="profile.php#upload">Upload blueprints</a><a href="profile.php#submissions">My uploads</a><a href="dashboard.php?tab=reports">Reports and feedback</a><a href="help.php">Help</a>';
     // Owners get the dashboard's account area (account link, then logout); staff keep their role badge.
     echo '</nav><div class="nav-account">';
     if($owner)echo accountLink($user);

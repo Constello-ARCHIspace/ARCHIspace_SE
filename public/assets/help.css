@@ -1,0 +1,25 @@
+/* Help center (help.php): builds on check.css (header, page, intro, contact box). */
+.help-search{position:relative;margin:18px 0 0}
+.help-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);fill:none;stroke:var(--text-muted);stroke-width:2;stroke-linecap:round}
+.help-search input{padding:14px 14px 14px 42px;font-size:15px;border-radius:8px;background:var(--surface);border-color:var(--control-border)}
+#help-count{margin:8px 0 0;min-height:1.7em}
+.help-cats{display:flex;flex-wrap:wrap;gap:8px}
+.help-cats a{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid var(--control-border);color:var(--text-secondary)}
+.help-cats a:hover{border-color:var(--action);color:var(--text-primary);text-decoration:none}
+.help-cat{scroll-margin-top:16px}
+.help-cat h2{font-size:20px;margin:8px 0 2px}
+.help-cat>.hint{margin:0 0 10px}
+.help-q{border:1px solid var(--divider);border-radius:8px;background:var(--surface);margin-top:8px;scroll-margin-top:16px}
+.help-q summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;font-size:14px;font-weight:500;list-style:none}
+.help-q summary::-webkit-details-marker{display:none}
+.help-q summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--text-muted);border-bottom:2px solid var(--text-muted);transform:rotate(45deg);transition:transform .2s}
+.help-q[open] summary::after{transform:rotate(-135deg)}
+.help-q[open]{border-color:var(--control-border)}
+.help-a{padding:0 16px 14px;color:var(--text-secondary);font-size:14px;line-height:1.65}
+.help-a p{margin:0 0 10px}
+.help-related{font-size:12px;color:var(--text-muted)}
+.help-related a{color:var(--action-hover)}
+.help-empty h2{font-size:18px;margin-bottom:6px}
+.help-empty p{color:var(--text-secondary)}
+.help-empty ul{margin:0;padding-left:18px;line-height:2}
+@media(prefers-reduced-motion:reduce){.help-q summary::after{transition:none}}

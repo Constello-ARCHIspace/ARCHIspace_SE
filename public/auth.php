@@ -117,7 +117,7 @@ $subtitles = ['login'=>'Pick up where your last idea left off.', 'register'=>'',
 <?php elseif ($view === 'register'): ?>
 <?php else: ?><p class="return-link"><a href="auth.php">Back to log in</a><?php if ($view === 'reset'): ?> · <a href="auth.php?view=forgot">Request a new reset link</a><?php elseif ($view === 'forgot'): ?> · <a href="auth.php?view=resend">Get a verification code</a><?php endif; ?></p><?php endif; ?>
 </div>
-<footer class="account-footer"><span>© <?= date('Y') ?> Archispace</span><button type="button" id="accountHelp">Privacy &amp; help</button></footer>
+<footer class="account-footer"><span>© <?= date('Y') ?> Archispace</span><a href="help.php">Help center</a><button type="button" id="accountHelp">Privacy &amp; help</button></footer>
 </section></main>
 <dialog id="helpDialog"><div class="dialog-heading"><h2>Your account &amp; privacy</h2><button type="button" id="closeHelp" aria-label="Close help">×</button></div><p>ARCHIspace stores your name, email, hashed password, and verification status on the server. Working plans stay in this browser. Submitted review snapshots and uploaded blueprint images are stored on the server. Admins and assigned reviewers can access submitted designs.</p><p>Verification codes expire after 10 minutes and password reset links after one hour; you can always request a new one. Your session ends after 30 minutes of inactivity or 8 hours in total.</p><p>This concept-planning tool does not replace professional architecture or engineering advice. For account assistance, contact your project administrator.</p></dialog>
 </body></html>

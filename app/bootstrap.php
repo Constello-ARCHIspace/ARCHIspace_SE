@@ -35,7 +35,7 @@ try {
     $db = new PDO('sqlite:' . $config['database'], null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     $db->exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
     $db->query('SELECT role,status,session_version FROM users LIMIT 0');
-    if (!$db->query('SELECT version FROM app_migrations WHERE version=8')->fetchColumn()) throw new RuntimeException('Database migration required');
+    if (!$db->query('SELECT version FROM app_migrations WHERE version=9')->fetchColumn()) throw new RuntimeException('Database migration required');
 } catch (Throwable $error) { http_response_code(503); exit('Account service unavailable. The administrator should check configuration and run php bin/migrate.php after upgrading.'); }
 $auth = new Auth($db, function(string $email, string $token, string $purpose = 'verify') use ($config, $base): void {
     if ($purpose === 'reset') {

@@ -3,10 +3,11 @@ declare(strict_types=1);
 // Serves one uploaded blueprint file to the owner, any Admin, or the assigned Sub-admin.
 require dirname(__DIR__).'/app/portal.php';
 $user=requireUser();
-try{[$file,$path]=$uploads->file((int)$user['id'],integerInput($_GET,'project'),textInput($_GET,'file'));}
+try{[$file,$path,$marked]=$uploads->file((int)$user['id'],integerInput($_GET,'project'),textInput($_GET,'file'));}
 catch(AccessDenied|InvalidArgumentException $e){http_response_code(404);exit('File unavailable.');}
 $download=($_GET['download']??'')==='1';
 $name=preg_replace('/[^A-Za-z0-9._ -]/','_',$file['original_name']);
+if($marked)$name=preg_replace('/(\.[A-Za-z0-9]+)?$/','-watermarked$1',$name,1);
 header('Content-Type: '.$file['mime']);
 header('Content-Length: '.filesize($path));
 header('Content-Disposition: '.($download?'attachment':'inline').'; filename="'.$name.'"');

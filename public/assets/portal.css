@@ -148,3 +148,9 @@ button.primary:hover,.button.primary:hover{color:var(--on-action);box-shadow:0 0
 .lvl-1::before{background:#eab308}.lvl-2::before{background:#f97316}.lvl-3::before{background:#ef4444}.lvl-0::before{background:var(--action)}
 .site-advice{margin:14px 0 0;padding-left:18px;font-size:13px;line-height:1.7;color:var(--text-secondary)}
 @media(max-width:900px){.site-grid{grid-template-columns:1fr}}
+
+/* Per-file actions on an upload: confirm inside <details>, watermark status for admins. */
+.file-remove{padding:0 14px 12px;font-size:12px}.file-remove summary{cursor:pointer;color:#dca29d;min-height:32px;display:flex;align-items:center}
+.file-remove form{display:grid;gap:8px;margin-top:6px}.file-remove .hint{margin:0}
+.file-remove button.danger{border-color:#dca29d66;color:#dca29d}.file-remove button.danger:hover{background:#dca29d1a}
+.file-mark{margin:0;padding:0 14px 6px;font:10px/1.5 'IBM Plex Mono',monospace;color:var(--text-muted);letter-spacing:.04em}

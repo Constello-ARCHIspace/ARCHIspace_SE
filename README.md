@@ -4,7 +4,7 @@ PHP registration/login module integrated with the existing ARCHIspace designer, 
 
 ## Run locally
 
-Requirements: PHP 8.2+, Composer 2, PDO SQLite (SQLite 3.35+), mbstring and OpenSSL. An SMTP provider with a verified sender is required for verification emails.
+Requirements: PHP 8.2+, Composer 2, PDO SQLite (SQLite 3.35+), mbstring, OpenSSL and GD (`extension=gd` in php.ini; it makes the watermarked copies of uploaded images that reviewers see, and without it reviewers cannot open uploaded images). An SMTP provider with a verified sender is required for verification emails.
 
 1. From this folder, run `composer install --no-dev`.
 2. Copy `config.example.php` to `config.php`; enter the SMTP host, port, username, app password and sender. Use port 587 with `tls` or 465 with `ssl` as your provider requires. Do not disable TLS certificate validation.

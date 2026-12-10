@@ -131,3 +131,4 @@ body.landing{margin:0;background:var(--night);color:var(--ink);font:15px/1.6 Int
 .lp-upload{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 22px;border-radius:999px;border:1px dashed #f3c574aa;color:#f3c574!important;font-weight:600;font-size:14px;transition:background .2s,border-color .2s}
 .lp-upload:hover{background:#f3c5741a;border-style:solid}
 .begin-check small{max-width:44ch;font-size:12px;line-height:1.5;color:#ffffff99}
+.lp-foot a{color:var(--soft);text-decoration:underline;text-underline-offset:3px}.lp-foot a:hover{color:#fff}

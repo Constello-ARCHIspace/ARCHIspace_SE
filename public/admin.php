@@ -35,6 +35,7 @@ if($view==='reports'){
 // Same line icons as the uploaded admin console; inline SVG because the CSP allows only same-origin files.
 function adminIcon(string $name): string {
     $paths=[
+        'help'=>'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/>',
         'grid'=>'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
         'inbox'=>'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1Z"/>',
         'users'=>'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/>',
@@ -72,6 +73,7 @@ $initials=mb_strtoupper(mb_substr((string)$user['name'],0,2));
         <p class="admin-nav-label">Management</p>
         <a <?= $nav('users') ?>><?= adminIcon('users') ?>Users &amp; roles</a>
         <a <?= $nav('audit') ?>><?= adminIcon('history') ?>Audit log</a>
+        <a href="help.php"><?= adminIcon('help') ?>Help</a>
     </nav>
     <div class="admin-side-foot">
         <span class="avatar" title="<?= esc((string)$user['name']) ?>"><?= esc($initials) ?></span>

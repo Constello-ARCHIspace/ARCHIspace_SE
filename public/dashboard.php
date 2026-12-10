@@ -78,6 +78,7 @@ $events=array_slice($events,0,4);
         <a href="profile.php#upload">Upload blueprints</a>
         <a href="profile.php#submissions">My uploads</a>
         <a href="dashboard.php?tab=reports"<?= $showReports ? ' aria-current="page"' : '' ?>>Reports and feedback</a>
+        <a href="help.php">Help</a>
     </nav>
     <div class="nav-account">
         <?= accountLink($user) ?>

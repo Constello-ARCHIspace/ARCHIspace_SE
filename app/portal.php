@@ -4,7 +4,7 @@ require_once __DIR__ . '/bootstrap.php';
 header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 $service=new AdminService($db);
 require_once __DIR__ . '/Uploads.php';
-$uploads=new Uploads($db,$service,getenv('ARCHISPACE_UPLOAD_DIR')?:dirname(__DIR__).'/storage/uploads');
+$uploads=new Uploads($db,$service,getenv('ARCHISPACE_UPLOAD_DIR')?:dirname(__DIR__).'/storage/uploads',getenv('ARCHISPACE_WATERMARK_DIR')?:dirname(__DIR__).'/storage/watermarked');
 function textInput(array $source,string $key,string $default=''): string {
     $value=$source[$key]??$default;if(!is_string($value))throw new InvalidArgumentException('Invalid input.');return $value;
 }

@@ -44,6 +44,10 @@ function migrateAccounts(PDO $db): void {
         $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(6,strftime('%s','now'))");
         $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(7,strftime('%s','now'))");
         $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(8,strftime('%s','now'))");
+        // Watermarked copies of uploaded images: 'ready', 'failed', 'none' (PDF), or NULL when not made yet.
+        $fileColumns = array_column($db->query('PRAGMA table_info(project_files)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+        if (!in_array('mark_status', $fileColumns, true)) $db->exec("ALTER TABLE project_files ADD COLUMN mark_status TEXT CHECK(mark_status IN ('ready','failed','none'))");
+        $db->exec("INSERT OR IGNORE INTO app_migrations(version,applied_at) VALUES(9,strftime('%s','now'))");
         $db->exec('COMMIT');
     } catch (Throwable $e) { $db->exec('ROLLBACK'); throw $e; }
 }

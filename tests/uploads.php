@@ -68,5 +68,79 @@ denies(fn()=>$s->report($owner),AccessDenied::class,'owner cannot open the overa
 // Delete removes rows (cascade) and files on disk.
 $public=$project['public_id'];$db->prepare('DELETE FROM projects WHERE id=?')->execute([$id]);$up->purge($public);
 check((int)$db->query('SELECT count(*) FROM project_files')->fetchColumn()===0 && (int)$db->query('SELECT count(*) FROM project_comments')->fetchColumn()===0 && !is_dir($root.'/'.$public),'deleting an upload removes its files and comments');
+
+// Watermarked copies: kept apart from the originals, served to reviewers, removable on their own.
+check(in_array('mark_status',array_column($db->query('PRAGMA table_info(project_files)')->fetchAll(PDO::FETCH_ASSOC),'name'),true),'migration adds project_files.mark_status');
+$markRoot=$root.'-watermarked';
+$img=function(string $type):string{$i=imagecreatetruecolor(400,300);imagefill($i,0,0,imagecolorallocate($i,250,250,245));imageline($i,20,20,380,280,imagecolorallocate($i,10,10,10));ob_start();$type==='png'?imagepng($i):imagejpeg($i,null,90);return ob_get_clean();};
+$planPng=$img('png');$planJpg=$img('jpg');$pdf="%PDF-1.4\n%%EOF";
+// Passes the type check but GD cannot decode it: a PNG header with no image data.
+$chunk=fn(string $t,string $d):string=>pack('N',strlen($d)).$t.$d.pack('N',crc32($t.$d));
+$broken="\x89PNG\r\n\x1a\n".$chunk('IHDR',pack('NNCCCCC',300,200,8,2,0,0,0)).$chunk('IDAT',gzcompress('')).$chunk('IEND','');
+$wid=$up->create($owner,'Watermark test','House','',6.9214,122.079,[$file('plan.png',$planPng),$file('plan.jpg',$planJpg),$file('specs.pdf',$pdf),$file('broken.png',$broken)],$trust);
+$wp=$s->project($owner,$wid)['public_id'];
+$fs=array_column($up->files($owner,$wid),null,'original_name');
+$orig=fn(string $n):string=>$root.'/'.$wp.'/'.$fs[$n]['public_id'].'.'.Uploads::EXT[$fs[$n]['mime']];
+$copy=fn(string $n):string=>$markRoot.'/'.$wp.'/'.$fs[$n]['public_id'].'.'.Uploads::EXT[$fs[$n]['mime']];
+check($fs['plan.png']['mark_status']==='ready' && $fs['plan.jpg']['mark_status']==='ready' && $fs['specs.pdf']['mark_status']==='none','upload makes watermarked copies of PNG and JPEG; PDFs are marked as having none');
+check(is_file($copy('plan.png')) && is_file($copy('plan.jpg')) && !is_file($copy('specs.pdf')),'copies are stored in the separate watermarked folder');
+check(file_get_contents($orig('plan.png'))===$planPng && file_get_contents($orig('plan.jpg'))===$planJpg,'originals are byte-for-byte unchanged');
+check($fs['broken.png']['mark_status']==='failed' && file_get_contents($orig('broken.png'))===$broken,'a failed watermark keeps the upload and its original, and is recorded as failed');
+[,$p,$m]=$up->file($owner,$wid,$fs['plan.png']['public_id']);
+check($p===$orig('plan.png') && $m===false,'the owner is served the original');
+[,$p,$m]=$up->file($admin,$wid,$fs['plan.png']['public_id']);
+check($p===$copy('plan.png') && $m===true && file_get_contents($p)!==$planPng && getimagesize($p)[0]===400,'an admin is served the watermarked copy, same size as the original');
+$db->prepare('UPDATE projects SET assigned_to=? WHERE id=?')->execute([$sub,$wid]);
+[,$p]=$up->file($sub,$wid,$fs['plan.jpg']['public_id']);
+check($p===$copy('plan.jpg'),'the assigned reviewer is served the watermarked copy');
+[,$p,$m]=$up->file($sub,$wid,$fs['specs.pdf']['public_id']);
+check($p===$orig('specs.pdf') && $m===false,'PDFs are served as stored');
+denies(fn()=>$up->file($sub,$wid,$fs['broken.png']['public_id']),AccessDenied::class,'when no watermarked copy can be made, a reviewer never gets the original instead');
+$db->prepare('UPDATE projects SET assigned_to=NULL WHERE id=?')->execute([$wid]);
+// Removing only the watermarked copy.
+denies(fn()=>$up->removeMark($owner,$wid,$fs['plan.png']['public_id']),AccessDenied::class,'an owner cannot remove a watermarked copy');
+denies(fn()=>$up->removeMark($other,$wid,$fs['plan.png']['public_id']),AccessDenied::class,'an outsider cannot remove a watermarked copy');
+denies(fn()=>$up->removeMark($admin,$wid,$fs['specs.pdf']['public_id']),DomainException::class,'a PDF has no watermarked copy to remove');
+$up->removeMark($admin,$wid,$fs['plan.png']['public_id']);
+$st=fn(string $n)=>$db->query("SELECT mark_status FROM project_files WHERE public_id='".$fs[$n]['public_id']."'")->fetchColumn();
+check(!is_file($copy('plan.png')) && file_get_contents($orig('plan.png'))===$planPng && $st('plan.png')===null,'removing the watermarked copy keeps the original and clears its status');
+check(is_file($copy('plan.jpg')),'other files keep their copies');
+$up->file($admin,$wid,$fs['plan.png']['public_id']);
+check(is_file($copy('plan.png')) && $st('plan.png')==='ready','a removed copy is remade the next time a reviewer opens the file');
+// Older uploads (no status yet, no copy) get their copy on first use.
+@unlink($copy('plan.jpg'));$db->prepare('UPDATE project_files SET mark_status=NULL WHERE public_id=?')->execute([$fs['plan.jpg']['public_id']]);
+$up->file($admin,$wid,$fs['plan.jpg']['public_id']);
+check(is_file($copy('plan.jpg')) && $st('plan.jpg')==='ready','an older upload without a copy gets one on first use');
+// A missing original is never served, even if its copy exists.
+$keep=file_get_contents($orig('plan.jpg'));unlink($orig('plan.jpg'));
+denies(fn()=>$up->file($admin,$wid,$fs['plan.jpg']['public_id']),AccessDenied::class,'a file whose original is missing is unavailable');
+file_put_contents($orig('plan.jpg'),$keep);
+// Removing a whole file: owner only, while the upload can still be changed, original and copy together.
+denies(fn()=>$up->removeFile($admin,$wid,$fs['broken.png']['public_id']),AccessDenied::class,'only the owner removes files');
+$other2=$up->create($other,'Neighbour','House','',6.92,122.08,[$file('n.png',$planPng)],$trust);
+$n=$up->files($other,$other2)[0];$np=$s->project($other,$other2)['public_id'];
+denies(fn()=>$up->removeFile($owner,$other2,$n['public_id']),AccessDenied::class,"an owner cannot remove another owner's file");
+denies(fn()=>$up->removeFile($owner,$wid,$n['public_id']),AccessDenied::class,'a file id from another upload is rejected');
+$up->removeFile($owner,$wid,$fs['plan.png']['public_id']);
+check(!is_file($orig('plan.png')) && !is_file($copy('plan.png')) && count($up->files($owner,$wid))===3,'removing a file deletes its original, its copy and its record');
+check(is_file($orig('plan.jpg')) && is_file($copy('plan.jpg')) && is_file($root.'/'.$np.'/'.$n['public_id'].'.png') && is_file($markRoot.'/'.$np.'/'.$n['public_id'].'.png'),'other files and other uploads are untouched');
+denies(fn()=>$up->removeFile($other,$other2,$n['public_id']),DomainException::class,'the last file cannot be removed; the upload is deleted instead');
+// A file that cannot be deleted (read-only: Windows refuses) leaves the record in place.
+if(PHP_OS_FAMILY==='Windows'){
+    chmod($orig('plan.jpg'),0444);
+    denies(fn()=>$up->removeFile($owner,$wid,$fs['plan.jpg']['public_id']),RuntimeException::class,'a failed delete is reported');
+    chmod($orig('plan.jpg'),0600);
+    check(count($up->files($owner,$wid))===3 && is_file($orig('plan.jpg')),'after a failed delete the record and the original remain');
+    $up->file($admin,$wid,$fs['plan.jpg']['public_id']);
+    check(is_file($copy('plan.jpg')),'the copy deleted before the failure is remade on use');
+}
+$db->prepare("UPDATE projects SET status='in_review',assigned_to=? WHERE id=?")->execute([$sub,$wid]);
+denies(fn()=>$up->removeFile($owner,$wid,$fs['specs.pdf']['public_id']),DomainException::class,'files cannot be removed once review has started');
+// Deleting the whole upload clears both folders.
+$db->prepare('DELETE FROM projects WHERE id=?')->execute([$wid]);$up->purge($wp);
+check(!is_dir($root.'/'.$wp) && !is_dir($markRoot.'/'.$wp),'deleting an upload removes its originals and watermarked copies');
+check(is_file($root.'/'.$np.'/'.$n['public_id'].'.png'),"another owner's upload survives");
+$db->prepare('DELETE FROM projects WHERE id=?')->execute([$other2]);$up->purge($np);
+@rmdir($markRoot);
 @rmdir($root);
 echo "$checks upload checks passed\n";

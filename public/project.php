@@ -28,15 +28,28 @@ if($isUpload){
     if(trim((string)$project['owner_request'])!=='')echo '<section class="panel"><h2>'.($isOwner?'Your note':'Note from '.esc($project['owner_name'])).'</h2><p class="preserve">'.esc($project['owner_request']).'</p></section>';
     echo '<section class="panel" aria-labelledby="files-title"><div class="section-heading"><div><h2 id="files-title">Blueprint files</h2><p class="hint">'.count($files).' '.(count($files)===1?'file':'files').' · uploaded '.dateLabel($project['created_at']).'</p></div>'
         .($isStaff?'<a class="button primary" href="studio.php">Open the studio</a>':'').'</div><div class="file-grid">';
+    require_once dirname(__DIR__).'/app/Projects.php';
+    $canRemove=$isOwner&&count($files)>1&&ProjectSubmission::editableStatus($db,$project);
+    $isAdmin=$user['role']==='admin'&&!$isOwner;
+    // One small POST form per file action; the <details> wrapper is the confirmation step.
+    $fileForm=function(array $f,string $action,string $label,string $confirm)use($project):string{
+        ob_start();csrfField();hidden('project',(int)$project['id']);hidden('file',$f['public_id']);hidden('action',$action);
+        return '<details class="file-remove"><summary>'.$label.'</summary><form method="post" action="project-file-action.php">'.ob_get_clean().'<p class="hint">'.$confirm.'</p><button class="danger">'.$label.'</button></form></details>';
+    };
     foreach($files as $f){
         $url='project-file.php?project='.(int)$project['id'].'&amp;file='.esc($f['public_id']);
+        $markable=$f['mime']!=='application/pdf';
+        $markLabel=['ready'=>'Watermarked copy ready','failed'=>'Watermarked copy failed; retried when opened','none'=>'No watermarked copy (PDF)'][$f['mark_status']??'']??'Watermarked copy is made when first opened';
         $size=$f['size']>=1048576?number_format($f['size']/1048576,1).' MB':max(1,(int)round($f['size']/1024)).' KB';
         echo '<article class="file-card"><a class="file-preview" href="'.$url.'" target="_blank" rel="noopener">'
             .($f['mime']==='application/pdf'?'<span class="file-pdf" aria-hidden="true">PDF</span>':'<img src="'.$url.'" alt="" loading="lazy">')
             .'</a><div class="file-meta"><strong title="'.esc($f['original_name']).'">'.esc($f['original_name']).'</strong><span>'.strtoupper(Uploads::EXT[$f['mime']]).' · '.$size.'</span></div>'
-            .'<a class="file-download" href="'.$url.'&amp;download=1" aria-label="Download '.esc($f['original_name']).'">Download</a></article>';
+            .'<a class="file-download" href="'.$url.'&amp;download=1" aria-label="Download '.esc($f['original_name']).'">Download</a>'
+            .($isAdmin&&$markable?'<p class="file-mark">'.esc($markLabel).'</p>'.(($f['mark_status']??'')==='ready'?$fileForm($f,'remove_mark','Remove watermarked copy','Only the watermarked copy is deleted. The original stays, and a new copy is made the next time someone opens this file.'):''):'')
+            .($canRemove?$fileForm($f,'remove_file','Remove file','This deletes '.esc($f['original_name']).' from the upload. It cannot be undone.'):'')
+            .'</article>';
     }
-    echo '</div>'.($isStaff?'<p class="hint">Download a file, then use Import blueprint in the studio to trace it.</p>':'').'</section>';
+    echo '</div>'.($isStaff&&!$isOwner?'<p class="hint">Images are shown and downloaded with an ARCHIspace watermark. Download a file, then use Import blueprint in the studio to trace it.</p>':'').'</section>';
     // Project NOAH site assessment made when the blueprint was uploaded.
     $site=json_decode((string)($project['site_json']??''),true);
     echo '<section class="panel" id="site" aria-labelledby="site-title"><div class="section-heading"><div><h2 id="site-title">Site hazard &amp; readiness</h2>';

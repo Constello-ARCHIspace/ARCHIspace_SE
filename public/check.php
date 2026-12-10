@@ -5,7 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/portal.php';
 require_once dirname(__DIR__) . '/app/QuickCheck.php';
 
-[$contactEmail, $contactPhone] = supportContact();
+[$contactName, $contactPhone] = supportContact();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfCheck();
@@ -27,7 +27,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $result = isset($_GET['result']) && is_array($_SESSION['quick_check'] ?? null) ? $_SESSION['quick_check'] : null;
 $error = $_SESSION['check_error'] ?? null; unset($_SESSION['check_error']);
 $signedIn = currentUser() !== null;
-$mail = 'mailto:' . rawurlencode($contactEmail) . '?subject=' . rawurlencode('Full blueprint assessment');
 $tel = 'tel:' . preg_replace('/[^0-9+]/', '', $contactPhone);
 ?>
 <!doctype html>
@@ -111,10 +110,9 @@ $tel = 'tel:' . preg_replace('/[^0-9+]/', '', $contactPhone);
 
     <section class="check-cta" aria-labelledby="cta-title">
         <h2 id="cta-title">Get the full assessment</h2>
-        <p>Get started with a free account, or contact us through <a href="<?= esc($mail) ?>"><?= esc($contactEmail) ?></a> / <a href="<?= esc($tel) ?>"><?= esc($contactPhone) ?></a>.</p>
+        <p>Get started with a free account, or contact <strong><?= esc($contactName) ?></strong> through <a href="<?= esc($tel) ?>"><?= esc($contactPhone) ?></a>.</p>
         <div class="check-cta-actions">
             <a class="button primary" href="<?= $signedIn ? 'profile.php#upload' : 'auth.php?view=register' ?>"><?= $signedIn ? 'Upload in your workspace' : 'Get started' ?></a>
-            <a class="button" href="<?= esc($mail) ?>">Email us</a>
             <a class="button" href="<?= esc($tel) ?>">Call us</a>
         </div>
     </section>

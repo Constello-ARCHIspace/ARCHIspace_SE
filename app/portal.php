@@ -13,8 +13,8 @@ function integerInput(array $source,string $key,int $default=0): int {
     if(!is_string($v)&&!is_int($v))throw new InvalidArgumentException('Invalid number.');
     if(!preg_match('/^[0-9]{1,10}$/D',(string)$v))throw new InvalidArgumentException('Invalid number.');return (int)$v;
 }
-// Placeholders until the team sets real contact details in config.php ('contact_email', 'contact_phone').
-function supportContact(): array {global $config;return [(string)($config['contact_email']??'contact@archispace.example'),(string)($config['contact_phone']??'+63 900 000 0000')];}
+// Who visitors contact, and how; config.php can override 'contact_name' and 'contact_phone'.
+function supportContact(): array {global $config;return [(string)($config['contact_name']??'JAZ Designs'),(string)($config['contact_phone']??'+639171378126')];}
 function icon(string $name,string $prefix='admin'): string {return '<img class="icon" alt="" src="assets/figma/'.esc($prefix.'-'.$name).'.svg">';}
 function csrfField(): void {echo '<input type="hidden" name="csrf" value="'.esc($_SESSION['csrf']).'">';}
 function hidden(string $name,int|string $value): void {echo '<input type="hidden" name="'.esc($name).'" value="'.esc((string)$value).'">';}

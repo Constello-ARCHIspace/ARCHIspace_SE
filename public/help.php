@@ -3,9 +3,8 @@ declare(strict_types=1);
 // Help Center: searchable FAQ for visitors and signed-in users. Content lives in app/faq.php.
 require dirname(__DIR__) . '/app/portal.php';
 $faq = require dirname(__DIR__) . '/app/faq.php';
-[$contactEmail, $contactPhone] = supportContact();
+[$contactName, $contactPhone] = supportContact();
 $user = currentUser();
-$mail = 'mailto:' . rawurlencode($contactEmail) . '?subject=' . rawurlencode('ARCHIspace help');
 $tel = 'tel:' . preg_replace('/[^0-9+]/', '', $contactPhone);
 $answer = fn(string $text): string => implode('', array_map(fn($p) => '<p>' . nl2br(esc($p), false) . '</p>', explode("\n\n", $text)));
 ?>
@@ -73,10 +72,9 @@ $answer = fn(string $text): string => implode('', array_map(fn($p) => '<p>' . nl
 
     <section class="check-cta" id="contact" aria-labelledby="contact-title">
         <h2 id="contact-title">Still need help?</h2>
-        <p>Contact the ARCHIspace team through <a href="<?= esc($mail) ?>"><?= esc($contactEmail) ?></a> / <a href="<?= esc($tel) ?>"><?= esc($contactPhone) ?></a>.<?php if ($user && $user['role'] === 'user'): ?> For a question about your plans, you can also ask your architect in the comments of the upload.<?php endif; ?></p>
+        <p>Contact <strong><?= esc($contactName) ?></strong> through <a href="<?= esc($tel) ?>"><?= esc($contactPhone) ?></a>.<?php if ($user && $user['role'] === 'user'): ?> For a question about your plans, you can also ask your architect in the comments of the upload.<?php endif; ?></p>
         <div class="check-cta-actions">
-            <a class="button primary" href="<?= esc($mail) ?>">Email us</a>
-            <a class="button" href="<?= esc($tel) ?>">Call us</a>
+            <a class="button primary" href="<?= esc($tel) ?>">Call us</a>
             <?php if ($user && $user['role'] === 'user'): ?><a class="button" href="profile.php#submissions">My uploads</a><?php endif; ?>
         </div>
     </section>
